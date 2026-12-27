@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">МОТИВ</string>
+    <string name="brand_word">мотив.</string>
+    <string name="home_greeting">Фото, которое говорит</string>
+    <string name="home_title">вашим настроением.</string>
+    <string name="home_lead">Спокойный редактор без лишнего шума. Выберите кадр, подберите свет и заберите результат в галерею.</string>
+    <string name="choose_photo">Выбрать фото</string>
+    <string name="try_demo">Попробовать на демо-кадре</string>
+    <string name="editor_title">Мой кадр</string>
+    <string name="export">Сохранить в галерею</string>
+    <string name="exporting">Сохраняем…</string>
+    <string name="back">Назад</string>
+    <string name="saved">Кадр сохранён в галерею</string>
+    <string name="save_error">Не удалось сохранить кадр</string>
+    <string name="pick_error">Не удалось открыть изображение</string>
+</resources>
