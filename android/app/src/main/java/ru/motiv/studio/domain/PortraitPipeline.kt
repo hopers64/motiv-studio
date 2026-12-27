@@ -275,7 +275,18 @@ object PortraitPipeline {
             if (sk > 0.01f) {
                 if (rt.smooth > 0) {
                     val wt = clamp01(sk * (rt.smooth / 100f) * 0.56f)
-                    r = lerp(r, ((light[i] shr 16) and 255).toFloat(), wt); gr = lerp(gr, ((light[i] shr 8) and 255).toFloat(), wt); b = lerp(b, (light[i] and 255).toFloat(), wt)
+                    // Frequency separation (photo-editing-craft / portrait-retouch): even out
+                    // mottled colour on the low-frequency layer, but keep most of the original
+                    // luminance detail (pores, fine lines, eyelashes) so skin never turns plastic.
+                    val lr = ((light[i] shr 16) and 255).toFloat(); val lg = ((light[i] shr 8) and 255).toFloat(); val lb = (light[i] and 255).toFloat()
+                    val mixedR = lerp(r, lr, wt); val mixedG = lerp(gr, lg, wt); val mixedB = lerp(b, lb, wt)
+                    val mixedLum = (0.2126f * mixedR + 0.7152f * mixedG + 0.0722f * mixedB) / 255f
+                    val lightLum = (0.2126f * lr + 0.7152f * lg + 0.0722f * lb) / 255f
+                    val detail = abs(lum - lightLum)
+                    val textureGuard = 1f - 0.55f * (detail / (detail + 0.018f))
+                    val wantedLum = lerp(lum, lightLum, wt * (0.34f + 0.18f * textureGuard))
+                    val keepDetail = (wantedLum - mixedLum) * 255f
+                    r = (mixedR + keepDetail).coerceIn(0f, 255f); gr = (mixedG + keepDetail).coerceIn(0f, 255f); b = (mixedB + keepDetail).coerceIn(0f, 255f)
                 }
                 if (rt.blemish > 0) {
                     val bl = (0.2126f * ((light[i] shr 16) and 255) + 0.7152f * ((light[i] shr 8) and 255) + 0.0722f * (light[i] and 255)) / 255f
