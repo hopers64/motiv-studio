@@ -65,7 +65,7 @@ flowchart LR
 
 - Экспорт видео — один клип, без склейки; Real-time запись; MP4 не поддерживается.
 - Звук в WebM зависит от наличия дорожки в исходнике и поддержки `captureStream` браузером; в e2e проверен ролик без звука.
-- Android v0.1 — только фоторедактор, подпись фиксированная, без слоёв/рамок/зерна.
+- Android 1.0 — фоторедактор с портретной ретушью, эффектами, стикерами, подписью, кадром и фильтрами; видео, слои и облако — следующие этапы.
 - SEO: мета обновляется на клиенте, контент рендерится JS; в продакшене нужен SSR/SSG.
 - Нет аккаунтов, облака, оплаты, модерации и AI.
 
@@ -242,3 +242,71 @@ erDiagram
 - [ ] Наблюдаемость, алерты, runbook, бэкапы и проверка восстановления.
 - [ ] Android: тесты на устройствах, видео, синхронизация, Play-подпись, store listing.
 - [ ] Локализация RU/EN, юридические документы с реквизитами оператора.
+
+## 8. Обновление 1.0: локальный портретный пайплайн и Android-обновления
+
+### 8.1. Веб: путь пикселя
+
+```mermaid
+flowchart LR
+  IMG[HTMLImageElement / dataURL] --> FACE[MediaPipe FaceLandmarker\n478 точек, WASM CPU, локально]
+  FACE --> DOC[PhotoDocument.landmarks\nнормализовано к исходнику]
+  DOC --> PIPE[processPhotoPipeline\nCanvas 2D: маски → пиксели → макияж → warp → эффекты]
+  PIPE --> CACHE[processedCanvas\nрабочее разрешение ≤ 1280]
+  CACHE --> RENDER[renderPhotoToCanvas\nfilm look, text, shapes, frames]
+  RENDER --> PREVIEW[экран]
+  DOC --> EXPORT[экспортный вызов ≤ 4096 px]
+  EXPORT --> PIPE2[processPhotoPipeline на полном разрешении] --> EXPORT2[renderPhotoToCanvas → PNG/JPG/WebP]
+```
+
+- Новые модули: `src/features/editor/retouch/types.ts` (модель, палитры, 22 плитки), `face.ts` (ленивая загрузка модели), `engine.ts` (пайплайн), `RetouchPanel.tsx`, `EffectsPanel.tsx`. `PhotoDocument` версии 1 расширен полями `retouch`, `effects`, `landmarks`; старые проекты нормализуются `normalizePhotoDocument`.
+- Ретушь и эффекты считаются на рабочих 1280 px с debounce 50 мс и отменой предыдущего расчёта; при экспорте и сохранении пайплайн повторяется на полном разрешении. Превью остаётся отзывчивым, файл — точным.
+- Маски строятся Canvas-путями с размытием; пиксельные операции идут по `ImageData`; warp — обратное отображение с билинейной интерполяцией; ручные штрихи хранятся нормализованными к исходному (неповёрнутому) изображению, а на холст накладываются с учётом поворота, отражения и кропа.
+- Модель и WASM лежат в `public/models/face_landmarker.task` (3 758 596 байт) и `public/mediapipe/wasm/*`. Они не входят в precache первого визита; Workbox runtime-cache `motiv-portrait-ai` кэширует их после первого открытия ретуши. Модель не загружается, пока пользователь не открыл ретушь или эффекты.
+- Приватность: вывод MediaPipe идёт локально в браузере, сетевых запросов с файлами нет. Точки лица — биометрические по своей природе координаты, поэтому остаются только в локальном IndexedDB пользователя и не передаются на сервер; проект можно удалить в «Моих работах».
+- **Границы качества:** это эвристические локальные алгоритмы, а не нейросетевая ретушь. Слои/маски приблизительны на сложных фонах, очках, густой бороде, профилях и групповых фото; цвет волос может окрашивать фон. В UI заложены предупреждения, «Исходник», сбросы и стартовые значения, но перед продакшеном нужен UX-аудит на реальных портретах.
+
+### 8.2. Android: схема обновления
+
+```mermaid
+sequenceDiagram
+  participant App as MotivApp / EditorViewModel
+  participant Repo as UpdateRepository
+  participant Site as GitHub Pages
+  participant UI as UpdatesScreen
+  participant Sys as Android installer
+  App->>Repo: fetch(updates.json?t=…)
+  Repo->>Site: HTTPS GET
+  Site-->>Repo: versionCode, versionName, apkUrl, sha256, notes
+  Repo-->>App: UpdateInfo
+  App->>App: versionCode > BuildConfig.VERSION_CODE?
+  App-->>UI: AVAILABLE / UP_TO_DATE / ERROR
+  UI->>App: downloadStarted
+  UI->>Site: GET apkUrl (HTTPS, progress)
+  UI->>UI: stream → .part + SHA-256
+  alt сумма совпала
+    UI->>App: VERIFYING → READY
+    UI->>Sys: FileProvider URI + ACTION_VIEW
+    Sys-->>UI: системное подтверждение и замена APK
+  else ошибка
+    UI->>App: ERROR(message)
+  end
+```
+
+- `UpdateRepository` — тонкий клиент без сторонних библиотек: `HttpURLConnection`, `org.json`, таймауты, проверка HTTPS и формата SHA-256. Идентификаторы не отправляются; запрос содержит только cache-busting timestamp.
+- `ApkUpdater` — загрузка в приватную external-files директорию, `.part`-файл, SHA-256, `FileProvider`, запрос `REQUEST_INSTALL_PACKAGES`. Тихой установки нет; Android требует подтверждение пользователя.
+- `EditorViewModel` владеет `UpdateStatus` и прогрессом; UI-слой владеет `Context`, `ActivityResultLauncher` и запуском установщика. Это разделяет ответственность и позволяет тестировать state holder.
+- Манифест и APK — статические файлы на GitHub Pages: бесплатно и прозрачно для прототипа. Для продакшена рекомендуется подписанный манифест, CDN и Play In-App Updates или собственный сервер с мониторингом. В целевой архитектуре (раздел 3) предусмотреть сервис Releases: каналы stable/beta, phased rollout, подпись манифеста, проверка совместимости и отзыв релиза.
+- **Риски:** SHA-256 защищает от частичной загрузки и подмены файла, но не заменяет подпись APK. Система проверяет подпись пакета при установке; для продакшена — release-ключ и Play App Signing. Манифест на GitHub Pages не подписан, поэтому при продакшене его целостность должна обеспечиваться подписью/CT.
+
+### 8.3. Android: портретный пайплайн
+
+`FaceAnalyzer` (ML Kit, bundled) → нормализованные контуры и ориентиры → `PortraitPipeline`:
+
+- маски: кожа (область лица без глаз, бровей, губ), морщины, Т-зона, губы, зубы, волосы;
+- пиксельные операции: box blur (горизонтальный + вертикальный проход), анализ локального контраста и красноты, тонирование и blend;
+- макияж: Canvas-пути и штрихи по контурам;
+- геометрия: backward warp с билинейной выборкой; ручные штрихи — последовательные warp-шаги;
+- эффекты: боке (размытая копия, маскированная вне лица), призма (сдвиг R/B), свечение (screen), блик (radial gradient + screen).
+
+`PhotoRenderer.render` уменьшает исходник для превью до ~1300 px, применяет пайплайн, затем цветовой look, кроп, подпись и стикер; промежуточные битмапы освобождаются в `finally`. На экспорте пайплайн работает в полном размере исходника (до 2400 px). Основные ограничения и чек-лист внедрения — в [android.md](android.md).

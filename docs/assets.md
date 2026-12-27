@@ -45,6 +45,12 @@
 - **Solar Icon Set** через `@iconify-json/solar` (лицензия MIT), https://icon-sets.iconify.design/solar/. В сборку попадает только используемый subset из 60 иконок; генерация — `scripts/build-icon-subset.mjs`.
 - Собственный знак «искра» и глифы редактора нарисованы авторами проекта как оригинальная графика; они не копируют логотипы Avatan Plus, PicsArt или иных компаний.
 
+## Портретная ретушь и модели
+
+- **MediaPipe Face Landmarker** — модель `public/models/face_landmarker.task` и runtime `@mediapipe/tasks-vision` 1.5.0 (WASM-файлы скопированы в `public/mediapipe/wasm`), Google MediaPipe, лицензия **Apache License 2.0**. Исходники: https://github.com/google-ai-edge/mediapipe, модель: https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task. Файл NOTICE пакета лежит в `node_modules/@mediapipe/tasks-vision` и попадает в lock-файл зависимостей; модель и runtime используются без изменений.
+- **ML Kit Face Detection** (`com.google.mlkit:face-detection:16.1.7`) — proprietary SDK Google, распространяется по условиям Google APIs/ML Kit; модель входит в APK и работает на устройстве. Мы не извлекали и не модифицировали модель.
+- Никакие изображения или данные лиц не отправляются в Google или иным третьим лицам: и MediaPipe, и ML Kit выполняют вывод локально.
+
 ## Изображения в документации
 
 - `docs/screenshots/*.png` — скриншоты собственного прототипа, снятые Playwright Chromium. Значок стороннего веб-ассистента, который установлен на сборочной машине, в кадр не включён (нижние 84 px обрезаны).
@@ -53,7 +59,7 @@
 ## Тестовые данные
 
 - `e2e/fixtures/sample.png` — синтетическое изображение, созданное `scripts/make-fixture.mjs` специально для теста загрузки.
-- Демо-фото в Android-ресурсе `demo_frame.webp` — копия `hero-autumn.webp` (CC0, см. таблицу).
+- Демо-фото в Android-ресурсе `demo_frame.webp` — копия `portrait-gold.webp` (CC0, см. таблицу), выбранная как портрет для демонстрации ретуши.
 
 ## Лицензия кода
 
