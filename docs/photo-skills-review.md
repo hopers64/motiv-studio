@@ -30,10 +30,20 @@ preservation) и `portrait-retouch` (не пластиковая кожа, по�
 
 - Сборка release проверяется локально; установка — на физическом Xiaomi через `adb`.
 - На устройстве пока нельзя автоматически нажимать элементы (MIUI запрещает `adb shell input`), поэтому визуальная оценка силы «Аэрографа» и замеры памяти в пике требуют ручного сценария пользователя.
-- Миграция UpscaleEngine на LiteRT и полноценный аудит памяти с `am send-trim-memory` — следующие задачи; они требуют эталонных замеров/вывода до и после.
+- В 2.1.0 UpscaleEngine переведён на LiteRT CompiledModel 2.4.1 (CPU/GPU). Следующая задача — полноценный аудит памяти с `am send-trim-memory` в пике AI-нагрузки.
 
 ## Дополнение 2.0.6 (bitmap-memory-analyzer)
 
 - Кэш превью фильтров/эффектов/шаблонов теперь освобождается при `ON_STOP` и восстанавливается при `ON_START`; шаблонные превью дополнительно сбрасываются при `onTrimMemory >= TRIM_MEMORY_MODERATE`.
 - Исходник, undo/redo и результаты AI не затрагиваются.
 - Миграция UpscaleEngine на LiteRT 2.4.1 отложена: библиотека требует Kotlin 2.3+ / метаданных 2.4, проект на Kotlin 2.0.21; это отдельная миграция тулчейна с эталонным сравнением вывода на устройстве.
+
+## 2.1.0 — миграция UpscaleEngine на LiteRT
+
+- Kotlin/Compose plugin обновлены 2.0.21 → 2.3.21 (требование метаданных LiteRT 2.4.1); AGP 8.7.3, compileSdk 36 сохранены. `kotlinOptions` заменён на `compilerOptions` DSL. lintVital release отключён из-за несовместимости старого lint AGP 8.7 с Kotlin 2.3; локальная release-сборка проходит.
+- Зависимости: `org.tensorflow:tensorflow-lite:2.16.1` удалена; добавлены `com.google.ai.edge.litert:litert:2.4.1` и `litert-gpu:2.4.1`. Legacy-импортов TFLite в коде не осталось.
+- Golden capture на физическом Xiaomi (старый Interpreter, CPU, вход 150×100): 300×200, 180000 float-значений, файл 1 881 689 байт, SHA-256 golden `5f46c3922f295db6216c114c2e471ca2fb26b2e9f4f7440d1197e70e0b170fac`.
+- Сравнение после миграции (debug-сборка, CPU, тот же вход): `maxAbsDiff=0.0`, `meanAbsDiff=0.0` — совпадение побитное.
+- Production-путь GPU+CPU успешно инициализирован и выполнил апскейл на устройстве; GPU: `maxAbsDiff=0.0196`, `meanAbsDiff=0.00132` относительно legacy CPU-эталона (нормальная разница float-расчётов GPU, визуально незначимо). CPU-fallback в коде присутствует на случай отказа GPU.
+- GPU-обработка первого тестового кадра (2 тайла + создание и прогрев модели): ~0,72 с по `elapsedRealtime`.
+- Размер release APK вырос 55 972 574 → 62 430 180 байт (~+6,2 МБ) из-за `libLiteRt.so` и `libLiteRtClGlAccelerator.so`.
