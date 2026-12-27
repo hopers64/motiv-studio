@@ -10,7 +10,7 @@
 | Production build | Vite 8 + vite-plugin-pwa | `pnpm build` | успешно; precache 53 файла (~3,7 МБ) |
 | Android compile | Gradle 8.9 + AGP 8.7.3 + Kotlin 2.0.21 | `compileDebugKotlin` | BUILD SUCCESSFUL |
 | Android APK | Gradle + aapt2 + apksigner | `assembleDebug` | BUILD SUCCESSFUL; 49 222 912 байт; versionCode 2 / versionName 1.0.0; minSdk 26 / targetSdk 36; v2 signature verified |
-| Android JVM tests | JUnit 4 | `testDebugUnitTest` | 5 тестов компилируются; локальный запуск упал на инфраструктуре Gradle до выполнения тестов (`GradleWorkerMain` ClassNotFound на Windows) — см. ниже |
+| Android JVM tests | JUnit 4 | `testDebugUnitTest` | **5 / 5 passed в CI (Ubuntu)**; локально на Windows worker Gradle не стартовал (`GradleWorkerMain` ClassNotFound) — см. ниже |
 | Обновления Android | — | ручной сценарий | не проверено на устройстве; манифест и SHA-256 проверены статически |
 
 Последний полный e2e-прогон выполнен после production-сборки на локальном `vite preview`. CI workflow запускает typecheck, unit, build, e2e и Android-сборку на Ubuntu; результат — во вкладке Actions репозитория.
@@ -56,10 +56,20 @@
 - SHA-256 и размер APK совпадают с `public/downloads/updates.json` (пересчитаны после сборки; ниже — хеш в манифесте).
 - `compileDebugUnitTestKotlin` — тестовый набор компилируется.
 
+**JVM-тесты (5):**
+
+- `versionComparisonIsStrictlyNewer` — новая версия строго больше установленной.
+- `emptyRetouchIsNeutralAndAutoPortraitIsActive` — пустая ретушь нейтральна, автопортрет активен.
+- `amountsClampToSafeRanges` — границы силы инструментов.
+- `everyTonePaletteIsNonEmptyAndToolsCoverAllGroups` — палитры только у тональных инструментов и непусты, у каждой группы есть инструменты.
+- `effectRecipesAndAmountsAreBounded` — рецепты эффектов активны и ограничены 0–100.
+
+В CI (Ubuntu) задача `android` прошла: **5 JVM-тестов + сборка APK**. На локальной Windows-машине тот же `testDebugUnitTest` падает до выполнения тестов с `ClassNotFoundException: worker.org.gradle.process.internal.worker.GradleWorkerMain` (инфраструктура Gradle worker, не логические ошибки); поэтому локальный результат не заявляется, а проверенным источником служит зелёный CI.
+
 **Не проверено или заблокировано:**
 
 - **Запуск на устройстве/эмуляторе не выполнялся** — нет подключённого устройства/AVD. Следовательно, не проверены: фактическая работа ML Kit на реальных портретах, качество масок, скорость `PortraitPipeline` на средних устройствах, жесты ручной пластики, запрос разрешения и установка APK поверх старой версии.
-- **`testDebugUnitTest` локально не запустился:** тестовый worker Gradle падает с `ClassNotFoundException: worker.org.gradle.process.internal.worker.GradleWorkerMain` ещё до старта JUnit. Это инфраструктурная ошибка окружения Gradle/Windows, а не результат логических тестов; 5 тестов компилируются. В CI добавлен запуск на Ubuntu; итог смотреть в Actions. Локально результат JVM-тестов не заявляется как пройденный.
+- **`testDebugUnitTest` локально не запустился** из-за инфраструктуры Gradle worker на Windows (см. выше); в CI на Ubuntu все 5 тестов прошли.
 - **Сценарий «доступно обновление»** нельзя увидеть на текущей сборке: манифест сообщает versionCode 2, равный установленному. Он появится после публикации следующей версии с versionCode ≥ 3. UI-состояния и код проверены компилятором, но не живым обновлением.
 - **Big APK:** 49 МБ из-за встроенной ML Kit модели; оптимизация размера (Play Services variant / App Bundle / R8) — задача перед публикацией.
 

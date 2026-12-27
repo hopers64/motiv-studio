@@ -65,6 +65,8 @@ pnpm screenshots    # обновить docs/screenshots (нужен preview)
 
 Первый запуск e2e: `pnpm exec playwright install chromium`.
 
+Android JVM-тесты (5) и сборка APK выполняются в CI-задаче `android`; локальный запуск `testDebugUnitTest` на Windows-машине сборки упирается в инфраструктуру Gradle worker, поэтому проверенным результатом служит зелёный GitHub Actions.
+
 ### Android
 
 ```bash

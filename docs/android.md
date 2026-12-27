@@ -115,7 +115,7 @@ aapt2 dump badging app-debug.apk
 apksigner verify --verbose app-debug.apk
 ```
 
-JVM-тесты: `.\gradlew.bat testDebugUnitTest`. Тестовый файл `app/src/test/java/ru/motiv/studio/ModelSanityTest.kt` (5 тестов: сравнение версий, автопортрет, границы значений, палитры, рецепты эффектов) успешно компилируется. На локальной Windows-машине запуск `testDebugUnitTest` упал до выполнения тестов на инфраструктуре Gradle (`ClassNotFoundException: worker.org.gradle.process.internal.worker.GradleWorkerMain`), поэтому результат локального запуска не заявляется; в CI workflow добавлен шаг `testDebugUnitTest` на Ubuntu.
+JVM-тесты: `.\gradlew.bat testDebugUnitTest`. Тестовый файл `app/src/test/java/ru/motiv/studio/ModelSanityTest.kt` (5 тестов: сравнение версий, автопортрет, границы значений, палитры, рецепты эффектов). В CI (Ubuntu) задача `android` прошла: **5 / 5 JVM-тестов + сборка APK**. На локальной Windows-машине запуск `testDebugUnitTest` упал до выполнения тестов на инфраструктуре Gradle (`ClassNotFoundException: worker.org.gradle.process.internal.worker.GradleWorkerMain`), поэтому локальный результат не заявляется; проверенным источником служит зелёный CI.
 
 ## 5. Как выпустить следующее обновление
 
