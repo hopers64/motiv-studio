@@ -214,7 +214,7 @@ class EditorViewModel : ViewModel() {
             it.copy(
                 original = bitmap, preview = null, rendering = true, projectId = null, title = "Мой кадр", createdAt = null,
                 preset = EditorPreset.ORIGINAL, adjustments = Adjustments(), mode = startMode, basicsTool = BasicsTool.LIGHT,
-                retouchGroup = RetouchGroup.SKIN, retouchTool = RetouchTool.AUTO, brushSize = 8, brushStrength = 55,
+                retouchGroup = RetouchGroup.SKIN, retouchTool = RetouchTool.SMOOTH, brushSize = 8, brushStrength = 55,
                 retouch = RetouchSettings(), effectTool = EffectTool.GLOW, effects = EffectSettings(), layers = emptyList(), selectedLayerId = null,
                 crop = CropTransform.FULL, faceStatus = FaceStatus.LOADING, faceRetry = it.faceRetry + 1, message = null,
                 canUndo = false, canRedo = false, filterPreviews = emptyList(), effectPreviews = emptyList(),
@@ -251,7 +251,7 @@ class EditorViewModel : ViewModel() {
                 loaded.snapshot.applyTo(it).copy(
                     screen = AppScreen.EDITOR, previousScreen = AppScreen.WORKS, original = loaded.original, preview = loaded.summary.thumbnail,
                     projectId = id, createdAt = loaded.createdAt, mode = EditorMode.BASICS, basicsTool = BasicsTool.LIGHT,
-                    retouchGroup = RetouchGroup.SKIN, retouchTool = RetouchTool.AUTO, effectTool = EffectTool.GLOW,
+                    retouchGroup = RetouchGroup.SKIN, retouchTool = RetouchTool.SMOOTH, effectTool = EffectTool.GLOW,
                     selectedLayerId = null, faceStatus = FaceStatus.LOADING, faceRetry = it.faceRetry + 1, message = null,
                     canUndo = false, canRedo = false, rendering = true, exporting = false,
                     filterPreviews = emptyList(), effectPreviews = emptyList(), aiTool = null, aiBusy = false, aiError = null,

@@ -466,7 +466,7 @@ private fun RetouchControls(state: EditorUiState, vm: EditorViewModel, pal: Moti
     var pickerOpen by remember { mutableStateOf(false) }
     val railState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val tools = RetouchTool.entries
+    val tools = RetouchTool.entries.filter { it != RetouchTool.AUTO }
     val currentTool = state.retouchTool
     val currentIndex = tools.indexOf(currentTool).coerceAtLeast(0)
     val lastVisible = railState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 2
@@ -554,11 +554,6 @@ private fun RetouchControls(state: EditorUiState, vm: EditorViewModel, pal: Moti
     Spacer(Modifier.height(2.dp))
     val tool = state.retouchTool
     when {
-        tool == RetouchTool.AUTO -> {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(18.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF111A16), Color(0xFF243843)))).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("Живой портрет за один тап", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp); Text(if (state.faceStatus == FaceStatus.READY) "Мягкая кожа, свежий взгляд, естественные акценты" else "Нужно фото, где лицо хорошо видно", color = Color.White.copy(alpha = 0.62f), fontSize = 11.sp, lineHeight = 15.sp); Row(Modifier.padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) { PrimaryButton("Улучшить", vm::applyAutoPortrait, icon = Icons.Rounded.AutoFixHigh, small = true, color = pal.butter, contentColor = Color(0xFF111A16), enabled = state.faceStatus == FaceStatus.READY, palette = pal); PrimaryButton("Smart Portrait", { vm.openAiTool(AITool.PORTRAIT) }, icon = Icons.Rounded.FaceRetouchingNatural, small = true, outlined = false, color = pal.blue, palette = pal) } }
-            }
-        }
         tool == RetouchTool.LIQUIFY -> {
             Text(tool.description(), color = pal.muted, fontSize = 11.5.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
             MotivSlider(state.brushSize.toFloat(), { vm.setBrushSize(it.roundToInt()) }, "Размер кисти", "${state.brushSize}%", palette = pal, range = 3f..22f, resetValue = 8f)

@@ -68,7 +68,7 @@ enum class RetouchTool(val label: String, val group: RetouchGroup) {
     LIQUIFY("Ручная пластика", RetouchGroup.ART)
 }
 
-fun toolsFor(group: RetouchGroup): List<RetouchTool> = RetouchTool.entries.filter { it.group == group }
+fun toolsFor(group: RetouchGroup): List<RetouchTool> = RetouchTool.entries.filter { it.group == group && it != RetouchTool.AUTO }
 
 enum class EffectTool(val label: String) { GLOW("Сияние"), BOKEH("Боке"), LEAK("Световой блик"), PRISM("Призма") }
 enum class StickerKind(val label: String, val pack: StickerPack = StickerPack.BASIC) {
@@ -467,7 +467,7 @@ data class EditorUiState(
     val mode: EditorMode = EditorMode.RETOUCH,
     val basicsTool: BasicsTool = BasicsTool.LIGHT,
     val retouchGroup: RetouchGroup = RetouchGroup.SKIN,
-    val retouchTool: RetouchTool = RetouchTool.AUTO,
+    val retouchTool: RetouchTool = RetouchTool.SMOOTH,
     val brushSize: Int = 8,
     val brushStrength: Int = 55,
     val retouch: RetouchSettings = RetouchSettings(),
