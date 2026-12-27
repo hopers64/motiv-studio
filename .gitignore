@@ -20,10 +20,7 @@ Thumbs.db
 .DS_Store
 npm-debug.log*
 pnpm-debug.log*
-
 artifacts/
 android/.kotlin/
 *.log
-
 *.tsbuildinfo
-
