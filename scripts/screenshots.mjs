@@ -55,12 +55,21 @@ async function dismissToast(page) {
 }
 
 {
-  const { context, page } = await open('/photo?template=weekend');
+  const { context, page } = await open('/photo');
+  await page.locator('.face-status--ready').waitFor({ state: 'visible', timeout: 35_000 });
+  await page.locator('.retouch-auto').click();
+  await page.waitForTimeout(2600);
   await dismissToast(page);
-  await page.locator('.tool-button', { hasText: 'Слои' }).click();
-  await page.locator('.layer-row__main', { hasText: 'лови момент' }).click();
-  await page.waitForTimeout(500);
   await shot(page, `${out}/04-photo-editor.png`);
+  await page.locator('.retouch-cat', { hasText: 'Взгляд' }).click();
+  await page.locator('.retouch-tool', { hasText: 'Цвет глаз' }).click();
+  await page.locator('.tone-swatch[title="Голубой"]').click();
+  await page.waitForTimeout(1800);
+  await shot(page, `${out}/14-retouch-eyes.png`);
+  await page.locator('.tool-button', { hasText: 'Эффекты' }).click();
+  await page.locator('.effect-recipe', { hasText: 'Киноплёнка' }).click();
+  await page.waitForTimeout(1800);
+  await shot(page, `${out}/15-effects.png`);
   await context.close();
 }
 
@@ -110,9 +119,11 @@ async function dismissToast(page) {
 }
 
 {
-  const { context, page } = await open('/photo?template=golden-hour', { width: 390, height: 844 });
+  const { context, page } = await open('/photo', { width: 390, height: 844 });
+  await page.locator('.face-status--ready').waitFor({ state: 'visible', timeout: 35_000 });
+  await page.locator('.retouch-auto').click();
+  await page.waitForTimeout(2400);
   await dismissToast(page);
-  await page.waitForTimeout(300);
   await shot(page, `${out}/12-photo-editor-mobile.png`);
   await context.close();
 }

@@ -18,8 +18,28 @@ import {
   type EditorPreset
 } from '../filters';
 import { createPhotoDocument, createShapeLayer, createTextLayer, defaultPhotoDocument } from './defaults';
+import { normalizePhotoDocument } from './defaults';
 import { hitTestLayers, renderPhotoToCanvas } from './render';
 import { buildTemplateDocument, getTemplate } from './templates';
+import { detectFaceLandmarks } from '../retouch/face';
+import { processPhotoPipeline } from '../retouch/engine';
+import { EffectsPanel } from '../retouch/EffectsPanel';
+import { RetouchPanel, type FaceStatus } from '../retouch/RetouchPanel';
+import {
+  AUTO_RETOUCH,
+  EMPTY_EFFECTS,
+  EMPTY_RETOUCH,
+  hasActiveEffects,
+  hasActiveRetouch,
+  normalizeEffects,
+  normalizeRetouch,
+  retouchToolsFor,
+  type EffectSettings,
+  type LiquifyStroke,
+  type RetouchCategoryId,
+  type RetouchSettings,
+  type RetouchToolId
+} from '../retouch/types';
 import {
   FRAME_LABELS,
   SHAPE_LABELS,
@@ -35,15 +55,23 @@ import {
   type TextLayer
 } from './types';
 
-type ToolId = 'crop' | 'light' | 'filters' | 'text' | 'stickers' | 'frames' | 'layers';
+type ToolId = 'crop' | 'light' | 'filters' | 'text' | 'stickers' | 'frames' | 'layers' | 'retouch' | 'effects';
+type RailMode = 'basics' | 'filters' | 'retouch' | 'effects' | 'stickers';
+type BasicsTool = 'light' | 'crop' | 'text' | 'frames' | 'layers';
 type ExportFormat = 'png' | 'jpeg' | 'webp';
 
-const TOOLS: Array<{ id: ToolId; label: string; icon: string }> = [
+const MODES: Array<{ id: RailMode; label: string; icon: string }> = [
+  { id: 'basics', label: 'Основы', icon: 'sun-2-bold-duotone' },
   { id: 'filters', label: 'Фильтры', icon: 'magic-stick-3-bold-duotone' },
+  { id: 'retouch', label: 'Ретушь', icon: 'face-scan-circle-bold-duotone' },
+  { id: 'effects', label: 'Эффекты', icon: 'magic-wand-bold-duotone' },
+  { id: 'stickers', label: 'Стикеры', icon: 'sticker-smile-circle-2-bold-duotone' }
+];
+
+const BASICS_TABS: Array<{ id: BasicsTool; label: string; icon: string }> = [
   { id: 'light', label: 'Свет', icon: 'sun-2-bold-duotone' },
   { id: 'crop', label: 'Кадр', icon: 'crop-bold-duotone' },
   { id: 'text', label: 'Текст', icon: 'text-bold-duotone' },
-  { id: 'stickers', label: 'Стикеры', icon: 'sticker-smile-circle-2-bold-duotone' },
   { id: 'frames', label: 'Рамки', icon: 'gallery-wide-bold-duotone' },
   { id: 'layers', label: 'Слои', icon: 'layers-bold-duotone' }
 ];
@@ -144,7 +172,17 @@ export default function PhotoEditor() {
   const history = useHistory<PhotoDocument>(() => (template ? buildTemplateDocument(template) : defaultPhotoDocument()));
   const doc = history.present;
   const { image, status } = useCanvasImage(doc.baseSrc);
-  const [tool, setTool] = useState<ToolId>('filters');
+  const [tool, setTool] = useState<ToolId>(template ? 'filters' : 'retouch');
+  const [basicsTool, setBasicsTool] = useState<BasicsTool>('light');
+  const [retouchCategory, setRetouchCategory] = useState<RetouchCategoryId>('skin');
+  const [retouchTool, setRetouchTool] = useState<RetouchToolId>('auto');
+  const [faceStatus, setFaceStatus] = useState<FaceStatus>('idle');
+  const [faceRetry, setFaceRetry] = useState(0);
+  const [processedCanvas, setProcessedCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const [brushSize, setBrushSize] = useState(8);
+  const [brushStrength, setBrushStrength] = useState(55);
+  const [liquifyCursor, setLiquifyCursor] = useState({ x: 0, y: 0, visible: false });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [compare, setCompare] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -164,11 +202,14 @@ export default function PhotoEditor() {
   const stageRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(null);
+  const liquifyRef = useRef<{ lastX: number; lastY: number; session: number } | null>(null);
+  const strokeSessionRef = useRef(0);
+  const faceTokenRef = useRef(0);
   const skipLoadRef = useRef<string | null>(null);
 
   useSeo({
     title: `${doc.title || 'Фоторедактор'} — фоторедактор`,
-    description: 'Редактируйте фото в браузере: фильтры, свет, кадрирование, текст, стикеры, рамки и экспорт без водяных знаков.',
+    description: 'Портретный фоторедактор в браузере: ретушь кожи и лица, макияж, цвет волос, световые эффекты, фильтры, текст, рамки и экспорт без водяных знаков.',
     path: '/photo',
     noindex: true
   });
@@ -224,12 +265,16 @@ export default function PhotoEditor() {
       .then((record) => {
         if (!active) return;
         if (record && record.doc.kind === 'photo') {
-          history.reset(record.doc);
-          setTitleInput(record.doc.title);
+          const restored = normalizePhotoDocument(record.doc);
+          history.reset(restored);
+          setTitleInput(restored.title);
           setCurrentProjectId(record.id);
           setCreatedAt(record.createdAt);
           setSelectedId(null);
           setTool('filters');
+          setBasicsTool('light');
+          faceTokenRef.current += 1;
+          setFaceStatus(restored.landmarks && restored.landmarks.length >= 468 ? 'ready' : 'idle');
         } else {
           toast('Проект не найден. Возможно, он был удалён.', 'error');
         }
@@ -278,20 +323,88 @@ export default function PhotoEditor() {
     };
   }, []);
 
+  const retouchActive = hasActiveRetouch(doc.retouch);
+  const effectsActive = hasActiveEffects(doc.effects);
+
+  // On-device face mesh. It is requested only when a portrait tool or a
+  // face-aware effect is open, and is stored with the document for later exports.
+  useEffect(() => {
+    if (status !== 'loaded' || !image) return;
+    if (tool !== 'retouch' && tool !== 'effects') return;
+    if (doc.landmarks && doc.landmarks.length >= 468) {
+      if (faceStatus !== 'ready') setFaceStatus('ready');
+      return;
+    }
+    if (faceStatus !== 'idle') return;
+    const token = (faceTokenRef.current += 1);
+    setFaceStatus('loading');
+    detectFaceLandmarks(image)
+      .then((points) => {
+        if (token !== faceTokenRef.current) return;
+        if (points && points.length >= 468) {
+          history.set((current) => ({ ...current, landmarks: points }), 'face-landmarks');
+          setFaceStatus('ready');
+        } else {
+          setFaceStatus('none');
+        }
+      })
+      .catch(() => {
+        if (token === faceTokenRef.current) setFaceStatus('error');
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [image, status, tool, doc.landmarks, faceStatus, faceRetry]);
+
+  // Retouch and light effects are pixel operations on a working-resolution copy.
+  // Debounce keeps slider drags fluid; the export path reruns at full resolution.
+  useEffect(() => {
+    if (status !== 'loaded' || !image) {
+      setProcessedCanvas(null);
+      setProcessing(false);
+      return;
+    }
+    if (!retouchActive && !effectsActive) {
+      setProcessedCanvas(null);
+      setProcessing(false);
+      return;
+    }
+    let cancelled = false;
+    setProcessing(true);
+    const timer = window.setTimeout(() => {
+      try {
+        const canvas = processPhotoPipeline(image, doc.naturalWidth, doc.naturalHeight, doc.landmarks ?? null, doc.retouch, doc.effects, 1280);
+        if (!cancelled) {
+          setProcessedCanvas(canvas);
+          setProcessing(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setProcessedCanvas(null);
+          setProcessing(false);
+          toast('Не удалось применить ретушь. Попробуйте другой кадр или уменьшите силу.', 'error');
+        }
+      }
+    }, 50);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [image, status, doc.landmarks, doc.retouch, doc.effects, retouchActive, effectsActive]);
+
   const paint = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas || !image || status !== 'loaded') return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const backingW = Math.max(1, Math.round(fit.width * dpr));
     const backingH = Math.max(1, Math.round(fit.height * dpr));
-    renderPhotoToCanvas(canvas, doc, image, {
+    renderPhotoToCanvas(canvas, doc, compare ? image : (processedCanvas ?? image), {
       width: backingW,
       height: backingH,
       selectedId,
       showSelection: !compare && tool !== 'crop',
       original: compare
     });
-  }, [compare, doc, fit.height, fit.width, image, selectedId, status, tool]);
+  }, [compare, doc, fit.height, fit.width, image, processedCanvas, selectedId, status, tool]);
 
   useEffect(() => {
     let frame = requestAnimationFrame(paint);
@@ -325,6 +438,7 @@ export default function PhotoEditor() {
     });
     patchDoc({ layers: [...doc.layers, layer] });
     setSelectedId(layer.id);
+    setBasicsTool('text');
     setTool('text');
     setCompare(false);
   };
@@ -373,7 +487,12 @@ export default function PhotoEditor() {
 
   const handleSelect = (layer: PhotoLayer) => {
     setSelectedId(layer.id);
-    setTool(layer.type === 'text' ? 'text' : 'stickers');
+    if (layer.type === 'text') {
+      setBasicsTool('text');
+      setTool('text');
+    } else {
+      setTool('stickers');
+    }
     setCompare(false);
   };
 
@@ -389,6 +508,12 @@ export default function PhotoEditor() {
         setCurrentProjectId(null);
         setCreatedAt(null);
         setCompare(false);
+        faceTokenRef.current += 1;
+        setFaceStatus('idle');
+        setFaceRetry((value) => value + 1);
+        setRetouchCategory('skin');
+        setRetouchTool('auto');
+        setBasicsTool('light');
         setTool('filters');
         skipLoadRef.current = null;
         navigate('/photo', { replace: true });
@@ -400,6 +525,15 @@ export default function PhotoEditor() {
     [history, navigate, toast]
   );
 
+  const fullResBase = useCallback(
+    (maxSide: number): CanvasImageSource => {
+      if (!image) throw new Error('Изображение ещё не готово');
+      if (!hasActiveRetouch(doc.retouch) && !hasActiveEffects(doc.effects)) return image;
+      return processPhotoPipeline(image, doc.naturalWidth, doc.naturalHeight, doc.landmarks ?? null, doc.retouch, doc.effects, maxSide);
+    },
+    [doc, image]
+  );
+
   const handleSave = useCallback(async () => {
     if (!image || saving) return;
     setSaving(true);
@@ -408,7 +542,7 @@ export default function PhotoEditor() {
       const canvas = document.createElement('canvas');
       const width = 560;
       const height = Math.max(1, Math.round(width / outputAspect(doc)));
-      renderPhotoToCanvas(canvas, doc, image, { width, height });
+      renderPhotoToCanvas(canvas, doc, fullResBase(1600), { width, height });
       const thumbnail = canvas.toDataURL('image/jpeg', 0.82);
       const id = currentProjectId ?? uid('prj');
       const now = Date.now();
@@ -432,7 +566,7 @@ export default function PhotoEditor() {
     } finally {
       setSaving(false);
     }
-  }, [createdAt, currentProjectId, doc, image, navigate, saving, toast]);
+  }, [createdAt, currentProjectId, doc, fullResBase, image, navigate, saving, toast]);
 
   const handleExport = async () => {
     if (!image || exporting) return;
@@ -444,7 +578,7 @@ export default function PhotoEditor() {
       const scale = Math.min(1, 4096 / Math.max(native.width, native.height));
       const width = Math.max(1, Math.round(native.width * scale));
       const height = Math.max(1, Math.round(native.height * scale));
-      renderPhotoToCanvas(canvas, doc, image, { width, height });
+      renderPhotoToCanvas(canvas, doc, fullResBase(4096), { width, height });
       const mime = `image/${exportFormat}`;
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, mime, exportFormat === 'png' ? undefined : quality / 100)
@@ -484,8 +618,45 @@ export default function PhotoEditor() {
     return { x: outX, y: outY, W, H };
   };
 
+  /** Oriented canvas point → normalised coordinates of the original, unrotated photo. */
+  const canvasPointToBaseNorm = (clientX: number, clientY: number) => {
+    const point = canvasPointToOriented(clientX, clientY);
+    if (!point) return null;
+    const dx = point.x - point.W / 2;
+    const dy = point.y - point.H / 2;
+    const theta = (doc.rotation * Math.PI) / 180;
+    const cos = Math.cos(theta);
+    const sin = Math.sin(theta);
+    let bx = dx * cos + dy * sin;
+    let by = -dx * sin + dy * cos;
+    if (doc.flipX) bx = -bx;
+    if (doc.flipY) by = -by;
+    return {
+      x: clamp(bx / doc.naturalWidth + 0.5, 0, 1),
+      y: clamp(by / doc.naturalHeight + 0.5, 0, 1)
+    };
+  };
+
+  const updateLiquifyCursor = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setLiquifyCursor({ x: event.clientX - rect.left, y: event.clientY - rect.top, visible: true });
+  };
+
   const handleCanvasPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (compare || tool === 'crop' || !image || status !== 'loaded') return;
+    if (tool === 'retouch') {
+      if (retouchTool !== 'liquify') return;
+      const norm = canvasPointToBaseNorm(event.clientX, event.clientY);
+      if (!norm) return;
+      strokeSessionRef.current += 1;
+      liquifyRef.current = { lastX: norm.x, lastY: norm.y, session: strokeSessionRef.current };
+      setDragging(true);
+      setCompare(false);
+      updateLiquifyCursor(event);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
     const point = canvasPointToOriented(event.clientX, event.clientY);
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
@@ -507,6 +678,33 @@ export default function PhotoEditor() {
   };
 
   const handleCanvasPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (tool === 'retouch' && retouchTool === 'liquify') updateLiquifyCursor(event);
+    const liquify = liquifyRef.current;
+    if (liquify) {
+      const norm = canvasPointToBaseNorm(event.clientX, event.clientY);
+      if (!norm) return;
+      const dx = norm.x - liquify.lastX;
+      const dy = norm.y - liquify.lastY;
+      if (Math.hypot(dx, dy) < 0.0012) return;
+      const stroke: LiquifyStroke = {
+        x0: liquify.lastX,
+        y0: liquify.lastY,
+        x1: norm.x,
+        y1: norm.y,
+        radius: brushSize / 100,
+        strength: (brushStrength / 100) * 0.85
+      };
+      liquify.lastX = norm.x;
+      liquify.lastY = norm.y;
+      history.set(
+        (current) => ({
+          ...current,
+          retouch: { ...normalizeRetouch(current.retouch), strokes: [...normalizeRetouch(current.retouch).strokes, stroke] }
+        }),
+        `liquify-${liquify.session}`
+      );
+      return;
+    }
     const drag = dragRef.current;
     if (!drag) return;
     const point = canvasPointToOriented(event.clientX, event.clientY);
@@ -517,6 +715,15 @@ export default function PhotoEditor() {
   };
 
   const endDrag = (event?: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (liquifyRef.current) {
+      liquifyRef.current = null;
+      setDragging(false);
+      history.seal();
+      if (event && event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      return;
+    }
     if (!dragRef.current) return;
     dragRef.current = null;
     setDragging(false);
@@ -599,6 +806,97 @@ export default function PhotoEditor() {
     );
   };
 
+  const activeMode: RailMode =
+    tool === 'filters' ? 'filters' : tool === 'retouch' ? 'retouch' : tool === 'effects' ? 'effects' : tool === 'stickers' ? 'stickers' : 'basics';
+
+  const selectMode = (mode: RailMode) => {
+    setCompare(false);
+    if (mode === 'basics') {
+      setTool(basicsTool);
+      if (basicsTool !== 'text' && basicsTool !== 'layers') setSelectedId(null);
+    } else if (mode === 'filters') {
+      setTool('filters');
+      setSelectedId(null);
+    } else if (mode === 'retouch') {
+      setTool('retouch');
+      setSelectedId(null);
+    } else if (mode === 'effects') {
+      setTool('effects');
+      setSelectedId(null);
+    } else {
+      setTool('stickers');
+      setSelectedId(null);
+    }
+  };
+
+  const selectBasics = (next: BasicsTool) => {
+    setBasicsTool(next);
+    setTool(next);
+    if (next === 'crop' || next === 'light' || next === 'frames') setSelectedId(null);
+  };
+
+  const updateRetouch = (patch: Partial<RetouchSettings>, coalesce?: string) => {
+    history.set((current) => ({ ...current, retouch: { ...normalizeRetouch(current.retouch), ...patch } }), coalesce);
+  };
+
+  const updateEffects = (patch: Partial<EffectSettings>, coalesce?: string) => {
+    history.set((current) => ({ ...current, effects: { ...normalizeEffects(current.effects), ...patch } }), coalesce);
+  };
+
+  const applyAutoPortrait = () => {
+    if (faceStatus !== 'ready') return;
+    history.set((current) => ({
+      ...current,
+      retouch: { ...normalizeRetouch(current.retouch), ...AUTO_RETOUCH, strokes: normalizeRetouch(current.retouch).strokes }
+    }));
+    setCompare(false);
+    toast('Автопортрет готов. Откройте инструмент в списке, чтобы подстроить силу под себя.', 'success');
+  };
+
+  const resetRetouch = () => {
+    history.set((current) => ({ ...current, retouch: { ...EMPTY_RETOUCH, strokes: [] } }));
+    setRetouchCategory('skin');
+    setRetouchTool('auto');
+  };
+
+  const chooseRetouchCategory = (category: RetouchCategoryId) => {
+    setRetouchCategory(category);
+    const first = retouchToolsFor(category)[0];
+    if (first) setRetouchTool(first.id);
+    setCompare(false);
+    if (category !== 'plastic') setLiquifyCursor((cursor) => ({ ...cursor, visible: false }));
+  };
+
+  const chooseRetouchTool = (next: RetouchToolId) => {
+    setRetouchTool(next);
+    setCompare(false);
+    if (next !== 'liquify') setLiquifyCursor((cursor) => ({ ...cursor, visible: false }));
+  };
+
+  const retryFace = () => {
+    setFaceStatus('idle');
+    setFaceRetry((value) => value + 1);
+  };
+
+  const undoStroke = () => {
+    history.set((current) => {
+      const retouch = normalizeRetouch(current.retouch);
+      return { ...current, retouch: { ...retouch, strokes: retouch.strokes.slice(0, -1) } };
+    });
+  };
+
+  const clearStrokes = () => {
+    history.set((current) => {
+      const retouch = normalizeRetouch(current.retouch);
+      return { ...current, retouch: { ...retouch, strokes: [] } };
+    });
+  };
+
+  const applyEffectRecipe = (values: EffectSettings) => {
+    history.set((current) => ({ ...current, effects: { ...normalizeEffects(values) } }));
+    setCompare(false);
+  };
+
   const activeCrop = cropLabel(doc);
   const selectedText = selectedLayer?.type === 'text' ? selectedLayer : null;
   const selectedShape = selectedLayer?.type === 'shape' ? selectedLayer : null;
@@ -651,20 +949,15 @@ export default function PhotoEditor() {
       </header>
 
       <div className="editor-workspace">
-        <nav className="tool-rail" aria-label="Инструменты фоторедактора">
+        <nav className="tool-rail" aria-label="Режимы фоторедактора">
           <div className="tool-rail__tools">
-            {TOOLS.map((item) => (
+            {MODES.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                className={`tool-button ${tool === item.id ? 'is-active' : ''}`}
-                aria-pressed={tool === item.id}
-                onClick={() => {
-                  setTool(item.id);
-                  if (item.id === 'crop' || item.id === 'light' || item.id === 'filters' || item.id === 'frames') {
-                    setSelectedId(null);
-                  }
-                }}
+                className={`tool-button ${activeMode === item.id ? 'is-active' : ''}`}
+                aria-pressed={activeMode === item.id}
+                onClick={() => selectMode(item.id)}
               >
                 <Icon name={item.icon} size={25} />
                 <span>{item.label}</span>
@@ -708,22 +1001,47 @@ export default function PhotoEditor() {
               </div>
             ) : null}
             <div
-              className="photo-canvas-wrap"
+              className={`photo-canvas-wrap ${tool === 'retouch' && retouchTool === 'liquify' ? 'is-liquify' : ''}`}
               style={{ width: fit.width, height: fit.height, opacity: status === 'loaded' ? 1 : 0 }}
             >
               <canvas
                 ref={canvasRef}
                 tabIndex={0}
-                className={`photo-canvas ${dragging ? 'is-dragging' : ''}`}
+                className={`photo-canvas ${dragging ? 'is-dragging' : ''} ${tool === 'retouch' && retouchTool === 'liquify' ? 'is-liquify' : ''}`}
                 style={{ width: fit.width, height: fit.height }}
-                aria-label="Холст фоторедактора. Нажмите на текст или стикер, чтобы выбрать и перетащить. Стрелки двигают выбранный слой, Delete удаляет, Escape снимает выделение."
+                aria-label={
+                  tool === 'retouch' && retouchTool === 'liquify'
+                    ? 'Холст фоторедактора, режим ручной пластики. Проведите указателем, чтобы подвинуть детали кадра.'
+                    : 'Холст фоторедактора. Нажмите на текст или стикер, чтобы выбрать и перетащить. Стрелки двигают выбранный слой, Delete удаляет, Escape снимает выделение.'
+                }
                 onPointerDown={handleCanvasPointerDown}
                 onPointerMove={handleCanvasPointerMove}
                 onPointerUp={endDrag}
                 onPointerCancel={endDrag}
+                onPointerLeave={() => {
+                  if (!liquifyRef.current) setLiquifyCursor((cursor) => ({ ...cursor, visible: false }));
+                }}
                 onKeyDown={handleCanvasKeyDown}
               />
+              {tool === 'retouch' && retouchTool === 'liquify' && liquifyCursor.visible ? (
+                <span
+                  className="liquify-cursor"
+                  aria-hidden="true"
+                  style={{
+                    left: liquifyCursor.x,
+                    top: liquifyCursor.y,
+                    width: Math.max(16, (brushSize / 100) * Math.min(doc.naturalWidth, doc.naturalHeight) * Math.min(fit.width / (orientedDimensions(doc).width * doc.crop.w), fit.height / (orientedDimensions(doc).height * doc.crop.h))),
+                    height: Math.max(16, (brushSize / 100) * Math.min(doc.naturalWidth, doc.naturalHeight) * Math.min(fit.width / (orientedDimensions(doc).width * doc.crop.w), fit.height / (orientedDimensions(doc).height * doc.crop.h)))
+                  }}
+                />
+              ) : null}
             </div>
+            {processing ? (
+              <div className="stage-processing" role="status">
+                <span className="mini-loader mini-loader--light" aria-hidden="true" />
+                Применяем ретушь…
+              </div>
+            ) : null}
             {dragOver ? (
               <div className="drop-overlay" aria-hidden="true">
                 <Icon name="gallery-add-bold-duotone" size={46} />
@@ -756,6 +1074,58 @@ export default function PhotoEditor() {
 
         <aside className="editor-panel" aria-label="Настройки инструмента">
           <div className="editor-panel__scroll">
+            {activeMode === 'basics' ? (
+              <div className="basics-tabs" role="tablist" aria-label="Разделы режима «Основы»">
+                {BASICS_TABS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={basicsTool === item.id}
+                    className={`basics-tab ${basicsTool === item.id ? 'is-active' : ''}`}
+                    onClick={() => selectBasics(item.id)}
+                  >
+                    <Icon name={item.icon} size={18} />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {tool === 'retouch' ? (
+              <RetouchPanel
+                settings={doc.retouch}
+                faceStatus={faceStatus}
+                processing={processing}
+                category={retouchCategory}
+                tool={retouchTool}
+                brushSize={brushSize}
+                brushStrength={brushStrength}
+                onCategory={chooseRetouchCategory}
+                onTool={chooseRetouchTool}
+                onChange={updateRetouch}
+                onSeal={history.seal}
+                onAuto={applyAutoPortrait}
+                onReset={resetRetouch}
+                onRetryFace={retryFace}
+                onBrushSize={setBrushSize}
+                onBrushStrength={setBrushStrength}
+                onUndoStroke={undoStroke}
+                onClearStrokes={clearStrokes}
+              />
+            ) : null}
+
+            {tool === 'effects' ? (
+              <EffectsPanel
+                settings={doc.effects}
+                processing={processing}
+                onChange={updateEffects}
+                onSeal={history.seal}
+                onRecipe={applyEffectRecipe}
+                onReset={() => history.set((current) => ({ ...current, effects: { ...EMPTY_EFFECTS } }))}
+              />
+            ) : null}
+
             {tool === 'filters' ? (
               <section className="panel-section" aria-label="Фильтры">
                 <PanelIntro title="Настроение кадра">Выберите плёнку и добавьте света в инструменте «Свет».</PanelIntro>

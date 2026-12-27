@@ -1,4 +1,5 @@
 import type { Adjustments, EditorPreset } from '../filters';
+import type { EffectSettings, NormalizedPoint, RetouchSettings } from '../retouch/types';
 
 export type FontId = 'display' | 'sans' | 'serif';
 export type FrameId = 'none' | 'polaroid' | 'film' | 'corners';
@@ -60,6 +61,12 @@ export interface PhotoDocument {
   background: string;
   frame: FrameId;
   layers: PhotoLayer[];
+  /** Portrait retouch, applied locally before the look and overlays. */
+  retouch: RetouchSettings;
+  /** Creative light effects, applied locally before the look and overlays. */
+  effects: EffectSettings;
+  /** Face mesh from the on-device landmark model; normalised to the original photo. */
+  landmarks?: NormalizedPoint[] | null;
 }
 
 export const FULL_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };

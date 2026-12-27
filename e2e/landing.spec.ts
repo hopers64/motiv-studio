@@ -73,6 +73,7 @@ test.describe('mobile layout', () => {
     const rail = page.locator('.tool-rail');
     const metrics = await rail.evaluate((element) => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }));
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
-    await expect(page.locator('.tool-button.is-active')).toContainText('Фильтры');
+    // A fresh portrait opens in the new 1.0 retouch mode.
+    await expect(page.locator('.tool-button.is-active')).toContainText('Ретушь');
   });
 });

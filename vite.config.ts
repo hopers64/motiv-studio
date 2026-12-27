@@ -41,6 +41,15 @@ export default defineConfig({
               cacheName: 'motiv-media',
               expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 }
             }
+          },
+          {
+            // The face-landmark runtime is loaded on demand; cache it after the first retouch.
+            urlPattern: /\/(?:mediapipe\/wasm|models)\/.*\.(?:js|wasm|task)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'motiv-portrait-ai',
+              expiration: { maxEntries: 16, maxAgeSeconds: 60 * 60 * 24 * 90 }
+            }
           }
         ]
       }

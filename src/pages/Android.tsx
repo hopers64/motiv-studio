@@ -5,18 +5,18 @@ import { Icon } from '../lib/icons';
 import { assetUrl } from '../lib/utils';
 
 const ANDROID_FEATURES = [
-  { icon: 'smartphone-bold-duotone', title: 'Быстрый старт', text: 'Один экран для главного: выбрать фото, продолжить проект или открыть подсказку. Без бесконечных онбордингов.' },
-  { icon: 'gallery-add-bold-duotone', title: 'Импорт из галереи', text: 'Системный выбор фото Android — приложению не нужен доступ ко всей галерее.' },
-  { icon: 'magic-stick-3-bold-duotone', title: 'Редактор в кармане', text: 'Пресеты света, ручные ползунки, титры, кадрирование и сохранение результата в галерею.' },
-  { icon: 'shield-check-bold-duotone', title: 'Приватность', text: 'Фото обрабатывается на устройстве. Разрешения запрашиваются только в момент сохранения.' },
-  { icon: 'palette-bold-duotone', title: 'Material 3 Expressive', text: 'Spring-анимации, крупные акценты и спокойная светлая тема в характере веб-версии.' },
-  { icon: 'programming-bold-duotone', title: 'Kotlin и Compose', text: 'Односторонний поток состояния, ViewModel, корутины. Готово к развитию до видео и облачной синхронизации.' }
+  { icon: 'face-scan-circle-bold-duotone', title: 'Портретная ретушь 20+', text: 'Автопортрет, гладкость кожи, недостатки, морщины, матовость, загар и румянец. Форма лица, глаза, нос, улыбка и брови. Взгляд, губы, макияж, волосы и ручная пластика.' },
+  { icon: 'layers-bold-duotone', title: 'Сменное нижнее меню', text: 'Пять режимов — «Основы», «Фильтры», «Ретушь», «Эффекты», «Стикеры». В каждом свой набор инструментов, а под ним понятные ползунки и оттенки.' },
+  { icon: 'magic-wand-bold-duotone', title: 'Свет и оптика', text: 'Сияние, боке с размытием фона, тёплый, розовый или ледяной световой блик и призма. Четыре быстрых рецепта для настроения кадра.' },
+  { icon: 'download-minimalistic-bold-duotone', title: 'Обновления из приложения', text: 'Центр обновлений проверяет новую версию, показывает список изменений, скачивает APK с прогрессом, сверяет SHA-256 и открывает системный установщик. Уведомление о версии видно на главной.' },
+  { icon: 'shield-check-bold-duotone', title: 'Приватность по умолчанию', text: 'Поиск лица ML Kit и вся ретушь работают на устройстве. Интернет нужен только для проверки обновлений; фото, видео и проекты не отправляются в сеть.' },
+  { icon: 'programming-bold-duotone', title: 'Kotlin · Compose · ML Kit', text: 'Односторонний поток состояния, StateFlow, корутины, собственный пиксельный пайплайн и Material 3 со spring-анимациями.' }
 ];
 
 export default function Android() {
   useSeo({
     title: 'Android-приложение',
-    description: 'МОТИВ для Android: нативное приложение на Kotlin и Jetpack Compose. Редактор фото, импорт из галереи и сохранение результата. Скачайте тестовый APK.',
+    description: 'МОТИВ 1.0 для Android: портретная ретушь 20+, макияж, эффекты света, сменное нижнее меню и встроенный центр обновлений. Debug APK для Android 8.0+.',
     path: '/android'
   });
   return (
@@ -24,8 +24,8 @@ export default function Android() {
       <section className="container android-hero">
         <div className="android-hero__copy">
           <p className="eyebrow">Android-приложение</p>
-          <h1 className="display page-hero__title">МОТИВ в кармане.</h1>
-          <p className="lead">Тот же спокойный характер и те же инструменты — теперь нативно для Android. Kotlin, Jetpack Compose и Material 3 Expressive: быстро, отзывчиво и без лишнего шума.</p>
+          <h1 className="display page-hero__title">МОТИВ 1.0 в кармане.</h1>
+          <p className="lead">Портретная ретушь, макияж, эффекты света и сменное нижнее меню — нативно для Android. Kotlin, Jetpack Compose и ML Kit: лицо находится локально, а результат виден сразу.</p>
           <div className="android-hero__actions">
             <a href={assetUrl('downloads/motiv-android.apk')} className="btn btn--primary btn--lg" download>
               <Icon name="download-minimalistic-bold-duotone" size={22} />
@@ -36,16 +36,16 @@ export default function Android() {
               Исходный код
             </a>
           </div>
-          <p className="android-hero__note"><Icon name="info-circle-bold-duotone" size={18} /> Тестовая debug-сборка для Android 8.0+. Для установки разрешите установку из неизвестного источника. Это не публикация в Google Play.</p>
+          <p className="android-hero__note"><Icon name="info-circle-bold-duotone" size={18} /> Debug-сборка 1.0.0 для Android 8.0+, около 49 МБ. Интернет нужен только для проверки обновлений: фото и ретушь остаются на устройстве. Это не публикация в Google Play.</p>
           <dl className="android-stats">
             <div><dt>Платформа</dt><dd>Android 8.0+</dd></div>
             <div><dt>Стек</dt><dd>Kotlin · Compose</dd></div>
-            <div><dt>Сборка</dt><dd>v0.1 · debug APK</dd></div>
+            <div><dt>Сборка</dt><dd>v1.0.0 · debug APK</dd></div>
           </dl>
         </div>
         <Reveal className="android-hero__visual">
           <div className="phone-aura" aria-hidden="true" />
-          <div className="phone" role="img" aria-label="Концепт экрана редактора Android-приложения МОТИВ: фото в тёплом пресете, панель инструментов и кнопка экспорта">
+          <div className="phone" role="img" aria-label="Концепт экрана Android-приложения МОТИВ 1.0: портрет в режиме ретуши, локальный поиск лица и сменное нижнее меню из пяти режимов">
             <div className="phone__screen">
               <div className="phone__status"><span>9:41</span><span className="phone__status-icons"><i /><i /><i /></span></div>
               <div className="phone__top">
@@ -59,38 +59,39 @@ export default function Android() {
                 <div><small>Добрый вечер</small><strong>Что создадим?</strong></div>
               </div>
               <div className="phone__modes">
-                <div className="phone__mode phone__mode--active"><Icon name="camera-bold-duotone" size={21} /><span>Фото</span></div>
+                <div className="phone__mode"><Icon name="camera-bold-duotone" size={21} /><span>Фото</span></div>
+                <div className="phone__mode phone__mode--active"><Icon name="face-scan-circle-bold-duotone" size={21} /><span>Ретушь</span></div>
                 <div className="phone__mode"><Icon name="videocamera-bold-duotone" size={21} /><span>Видео</span></div>
               </div>
               <div className="phone__canvas">
                 <img src={assetUrl('media/portrait-gold.webp')} alt="" loading="lazy" />
                 <span className="phone__canvas-veil" aria-hidden="true" />
-                <span className="phone__canvas-chip">Золотой час</span>
+                <span className="phone__canvas-chip">Лицо найдено</span>
                 <span className="phone__canvas-title">твой свет</span>
               </div>
               <div className="phone__tools" aria-hidden="true">
                 {[
-                  { icon: 'magic-stick-3-bold-duotone', label: 'Фильтр', active: true },
-                  { icon: 'sun-2-bold-duotone', label: 'Свет' },
-                  { icon: 'text-bold-duotone', label: 'Текст' },
-                  { icon: 'crop-bold-duotone', label: 'Кадр' },
-                  { icon: 'download-minimalistic-bold-duotone', label: 'Экспорт' }
+                  { icon: 'sun-2-bold-duotone', label: 'Основы' },
+                  { icon: 'magic-stick-3-bold-duotone', label: 'Фильтры' },
+                  { icon: 'face-scan-circle-bold-duotone', label: 'Ретушь', active: true },
+                  { icon: 'magic-wand-bold-duotone', label: 'Эффекты' },
+                  { icon: 'sticker-smile-circle-2-bold-duotone', label: 'Стикеры' }
                 ].map((item) => (
                   <span key={item.label} className={item.active ? 'is-active' : ''}><Icon name={item.icon} size={21} /><small>{item.label}</small></span>
                 ))}
               </div>
               <div className="phone__presets" aria-hidden="true">
-                <span className="phone__preset phone__preset--active"><img src={assetUrl('media/portrait-gold.webp')} alt="" style={{ filter: 'sepia(.2) saturate(1.25) brightness(1.05) contrast(1.05)' }} /><small>Золото</small></span>
-                <span className="phone__preset"><img src={assetUrl('media/portrait-gold.webp')} alt="" style={{ filter: 'grayscale(1) contrast(1.1)' }} /><small>Ч/Б</small></span>
-                <span className="phone__preset"><img src={assetUrl('media/portrait-gold.webp')} alt="" style={{ filter: 'saturate(1.4) hue-rotate(-8deg) contrast(1.1)' }} /><small>Неон</small></span>
-                <span className="phone__preset"><img src={assetUrl('media/portrait-gold.webp')} alt="" style={{ filter: 'brightness(1.12) sepia(.15) contrast(.92)' }} /><small>Сон</small></span>
+                <span className="phone__preset phone__preset--active"><img src={assetUrl('media/portrait-gold.webp')} alt="" style={{ filter: 'sepia(.16) saturate(1.18) brightness(1.03) contrast(1.04)' }} /><small>Аэрограф</small></span>
+                <span className="phone__preset"><img src={assetUrl('media/portrait-gold.webp')} alt="" style={{ filter: 'saturate(1.25) contrast(1.06)' }} /><small>Губы</small></span>
+                <span className="phone__preset"><img src={assetUrl('media/portrait-gold.webp')} alt="" style={{ filter: 'brightness(1.05) saturate(1.1)' }} /><small>Глаза</small></span>
+                <span className="phone__preset"><img src={assetUrl('media/portrait-gold.webp')} alt="" style={{ filter: 'sepia(.22) brightness(1.06) contrast(.96)' }} /><small>Тени</small></span>
               </div>
-              <div className="phone__cta" aria-hidden="true"><Icon name="download-minimalistic-bold-duotone" size={19} /> Сохранить в галерею</div>
-              <div className="phone__nav" aria-hidden="true"><span className="is-active"><Icon name="home-2-bold-duotone" size={19} /></span><span><Icon name="gallery-wide-bold-duotone" size={19} /></span><span><Icon name="folder-with-files-bold-duotone" size={19} /></span></div>
+              <div className="phone__cta" aria-hidden="true"><Icon name="magic-stick-3-bold-duotone" size={19} /> Применить автопортрет</div>
+              <div className="phone__nav" aria-hidden="true"><span className="is-active"><Icon name="home-2-bold-duotone" size={19} /></span><span><Icon name="gallery-wide-bold-duotone" size={19} /></span><span><Icon name="download-minimalistic-bold-duotone" size={19} /></span></div>
             </div>
           </div>
-          <span className="android-float android-float--one"><Icon name="check-circle-bold-duotone" size={19} /> Экспорт в галерею</span>
-          <span className="android-float android-float--two"><Icon name="bolt-circle-bold-duotone" size={19} /> Работает офлайн</span>
+          <span className="android-float android-float--one"><Icon name="face-scan-circle-bold-duotone" size={19} /> Ретушь на устройстве</span>
+          <span className="android-float android-float--two"><Icon name="download-minimalistic-bold-duotone" size={19} /> Обновления из приложения</span>
         </Reveal>
       </section>
 
@@ -99,7 +100,7 @@ export default function Android() {
           <Reveal className="section-heading section-heading--split">
             <div>
               <p className="eyebrow">Что внутри</p>
-              <h2 id="android-features-title" className="display section-title">Нативная простота.</h2>
+              <h2 id="android-features-title" className="display section-title">Больше инструментов. Тот же спокойный ритм.</h2>
             </div>
             <p className="section-heading__aside">Приложение спроектировано как продолжение веба, а не его уменьшенная копия. Большие кнопки, короткие подписи, один главный акцент на экране.</p>
           </Reveal>
@@ -119,15 +120,15 @@ export default function Android() {
         <Reveal className="android-architecture__card">
           <div>
             <p className="eyebrow eyebrow--light">Как устроено</p>
-            <h2 id="android-arch-title" className="display">Чистая архитектура с первого экрана.</h2>
-            <p>Compose UI → ViewModel со StateFlow → UseCase → Repository. Состояние экрана неизменяемо, события идут методами ViewModel, а тяжёлая обработка — в корутинах на Dispatchers.Default.</p>
+            <h2 id="android-arch-title" className="display">Лицо на устройстве. Обновления — по согласию.</h2>
+            <p>Compose UI → EditorViewModel со StateFlow → FaceAnalyzer (ML Kit) + PortraitPipeline + PhotoRenderer. Ретушь и эффекты считаются в корутинах на Dispatchers.Default. ApkUpdater читает манифест версии, скачивает APK, сверяет SHA-256 и передаёт файл системному установщику через FileProvider.</p>
             <Link to="/features" className="btn btn--light">Возможности веб-версии <Icon name="arrow-right-bold" size={18} /></Link>
           </div>
           <ol className="arch-stack">
             <li><span>UI</span><strong>Jetpack Compose · Material 3</strong><small>экраны, темы, доступность, анимации</small></li>
             <li><span>Состояние</span><strong>ViewModel · StateFlow&lt;UiState&gt;</strong><small>события → новое состояние</small></li>
-            <li><span>Домен</span><strong>UseCase · EditorEngine</strong><small>фильтры, слои, экспорт</small></li>
-            <li><span>Данные</span><strong>Repository · MediaStore</strong><small>Photo Picker, кэш, галерея</small></li>
+            <li><span>Домен</span><strong>PortraitPipeline · PhotoRenderer</strong><small>ретушь, эффекты, фильтры, экспорт</small></li>
+            <li><span>Данные</span><strong>MediaStore · UpdateRepository</strong><small>Photo Picker, галерея, манифест обновлений</small></li>
           </ol>
         </Reveal>
       </section>
@@ -137,7 +138,7 @@ export default function Android() {
           <div>
             <span className="inline-cta__icon"><Icon name="smartphone-bold-duotone" size={28} /></span>
             <h2 className="display">Попробуйте на своём Android.</h2>
-            <p>APK для тестирования: фотографии не покидают телефон. Видеоредактор и синхронизация — в следующих итерациях приложения.</p>
+            <p>APK 1.0.0 для тестирования: портретная ретушь, эффекты, пять режимов и обновления из приложения. Фото не покидают телефон; видеоредактор и синхронизация — в следующих итерациях.</p>
           </div>
           <a href={assetUrl('downloads/motiv-android.apk')} className="btn btn--light btn--lg" download><Icon name="download-minimalistic-bold-duotone" size={21} /> Скачать APK</a>
         </Reveal>

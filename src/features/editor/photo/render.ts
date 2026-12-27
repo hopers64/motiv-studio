@@ -418,7 +418,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, frame: PhotoDocument['frame'],
 export function renderPhotoToCanvas(
   canvas: HTMLCanvasElement,
   doc: PhotoDocument,
-  image: HTMLImageElement,
+  image: CanvasImageSource,
   options: RenderPhotoOptions = {}
 ): Map<string, LayerBounds> {
   if (options.width && options.height) {

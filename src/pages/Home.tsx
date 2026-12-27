@@ -224,7 +224,7 @@ export default function Home() {
         </div>
 
         <div className="container hero-strip" aria-label="Что важно в МОТИВе">
-          <div><strong>9</strong><span>готовых настроений света</span></div>
+          <div><strong>20+</strong><span>инструментов портретной ретуши</span></div>
           <div><strong>0</strong><span>водяных знаков на экспорте</span></div>
           <div><strong>2</strong><span>редактора: фото и видео</span></div>
           <div><strong>1</strong><span>спокойное рабочее окно</span></div>
@@ -243,13 +243,14 @@ export default function Home() {
 
           <div className="tool-spot tool-spot--photo">
             <Reveal className="tool-spot__copy">
-              <span className="tool-spot__badge"><Icon name="camera-bold-duotone" size={19} /> Фоторедактор</span>
-              <h3 className="display tool-spot__title">От света до подписи — за один вдох.</h3>
-              <p>Начните с настроения, поправьте свет и цвет, добавьте характер текстом, стикером или рамкой. Каждый шаг можно отменить.</p>
+              <span className="tool-spot__badge"><Icon name="camera-bold-duotone" size={19} /> Фоторедактор · 1.0</span>
+              <h3 className="display tool-spot__title">Портрет, свет и характер — за один вдох.</h3>
+              <p>Улучшите портрет в один клик или настройте кожу, форму лица, взгляд, губы и макияж вручную. Добавьте сияние, боке или световой блик — и всё это локально на устройстве.</p>
               <ul className="check-list">
-                <li><Icon name="check-bold" size={15} /> 9 пресетов и 7 настроек света</li>
-                <li><Icon name="check-bold" size={15} /> Текст, подложки, стикеры и рамки</li>
-                <li><Icon name="check-bold" size={15} /> Кадрирование, поворот и отражение</li>
+                <li><Icon name="check-bold" size={15} /> Ретушь 20+: кожа, форма, взгляд, губы, макияж и волосы</li>
+                <li><Icon name="check-bold" size={15} /> Ручная пластика с отменой каждого штриха</li>
+                <li><Icon name="check-bold" size={15} /> Эффекты: сияние, боке, световой блик и призма</li>
+                <li><Icon name="check-bold" size={15} /> 9 пресетов, 7 настроек света, текст, стикеры и рамки</li>
                 <li><Icon name="check-bold" size={15} /> Экспорт PNG, JPG или WebP до 4096 px</li>
               </ul>
               <Link to="/photo" className="btn btn--primary">Попробовать фоторедактор <Icon name="arrow-right-bold" size={19} /></Link>
@@ -261,7 +262,7 @@ export default function Home() {
               <div className="tool-photo-stack__front">
                 <PhotoPreview doc={templateDocs[0]} backingWidth={700} alt="Пример: фото из осеннего леса с подписью выходные и лови момент" />
               </div>
-              <span className="tool-photo-stack__tag"><Icon name="magic-stick-3-bold-duotone" size={18} /> Утро · +12 к настроению</span>
+              <span className="tool-photo-stack__tag"><Icon name="face-scan-circle-bold-duotone" size={18} /> Ретушь 1.0 · лицо найдено локально</span>
             </Reveal>
           </div>
 

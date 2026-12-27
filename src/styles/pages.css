@@ -1736,6 +1736,66 @@
   color: var(--butter);
 }
 
+/* MOTIV 1.0 — portrait retouch block on the Features page */
+.feature-block--retouch {
+  position: relative;
+  isolation: isolate;
+  margin-top: clamp(64px, 8vw, 108px);
+  padding-block: clamp(54px, 7vw, 92px);
+  border-radius: 40px;
+  background:
+    radial-gradient(80% 90% at 100% 0%, rgba(247, 231, 122, 0.52), transparent 55%),
+    radial-gradient(60% 80% at 0% 100%, rgba(255, 106, 61, 0.12), transparent 60%),
+    var(--blue-wash);
+  overflow: clip;
+}
+
+.feature-block--retouch .feature-block__head .eyebrow {
+  color: var(--blue-deep);
+}
+
+.feature-block--retouch .feature-number {
+  color: var(--blue-deep);
+}
+
+.feature-block--retouch .feature-cards {
+  border-color: rgba(17, 26, 22, 0.09);
+  background: rgba(17, 26, 22, 0.09);
+}
+
+.feature-card--retouch {
+  min-height: 242px;
+  background: rgba(252, 252, 248, 0.86);
+}
+
+.feature-card--retouch:hover {
+  background: #ffffff;
+}
+
+.feature-card--retouch .feature-card__icon {
+  background: #ffffff;
+  color: var(--blue);
+  box-shadow: 0 12px 24px -18px rgba(47, 73, 245, 0.6);
+}
+
+.feature-video-note--light {
+  color: var(--ink-soft);
+}
+
+.feature-video-note--light svg {
+  color: var(--blue);
+}
+
+/* Android concept mock: three home modes on the 1.0 screen */
+.phone__modes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.phone__mode {
+  gap: 4px;
+  font-size: 0.72rem;
+}
+
 .feature-block--more {
   padding-top: clamp(56px, 7vw, 96px);
 }
@@ -3062,7 +3122,7 @@
 
 .phone__modes {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -3070,12 +3130,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 39px;
   border-radius: 14px;
   background: #e6e9df;
   color: var(--muted);
-  font-size: 0.79rem;
+  font-size: 0.72rem;
   font-weight: 570;
 }
 

@@ -1,6 +1,12 @@
 import { assetUrl, uid } from '../../../lib/utils';
 import { ZERO_ADJUSTMENTS, type Adjustments, type EditorPreset } from '../filters';
 import {
+  EMPTY_EFFECTS,
+  EMPTY_RETOUCH,
+  normalizeEffects,
+  normalizeRetouch
+} from '../retouch/types';
+import {
   FULL_CROP,
   type FontId,
   type FrameId,
@@ -11,7 +17,7 @@ import {
   type TextLayer
 } from './types';
 
-export const DEFAULT_PHOTO = 'media/hero-autumn.webp';
+export const DEFAULT_PHOTO = 'media/portrait-gold.webp';
 
 export function createTextLayer(partial: Partial<TextLayer> = {}): TextLayer {
   return {
@@ -81,12 +87,25 @@ export function createPhotoDocument(
     background: '#f3f4ee',
     frame: 'none',
     layers: [],
+    retouch: { ...EMPTY_RETOUCH, strokes: [] },
+    effects: { ...EMPTY_EFFECTS },
+    landmarks: null,
     ...partial
   };
 }
 
 export function defaultPhotoDocument(): PhotoDocument {
-  return createPhotoDocument(assetUrl(DEFAULT_PHOTO), 'hero-autumn.webp', 960, 640);
+  return createPhotoDocument(assetUrl(DEFAULT_PHOTO), 'portrait-gold.webp', 960, 640);
+}
+
+/** Upgrades documents saved before retouch/effects existed. */
+export function normalizePhotoDocument(doc: PhotoDocument): PhotoDocument {
+  return {
+    ...doc,
+    retouch: normalizeRetouch(doc.retouch),
+    effects: normalizeEffects(doc.effects),
+    landmarks: doc.landmarks ?? null
+  };
 }
 
 export interface PhotoSourceMeta {
