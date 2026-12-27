@@ -55,6 +55,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import ru.motiv.studio.BuildConfig
 import ru.motiv.studio.R
@@ -76,13 +78,23 @@ object AppServicesContextHolder {
 @Composable
 fun rememberPhotoPicker(onPicked: (Bitmap) -> Unit): () -> Unit {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val latestOnPicked by rememberUpdatedState(onPicked)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
-            decodeFromUri(context, uri)?.let(onPicked)
+            // Decode off the main thread: large gallery photos must never block the frame or cause
+            // an ANR while the picker result is being delivered.
+            scope.launch {
+                val bitmap = withContext(Dispatchers.IO) { runCatching { decodeFromUri(context, uri) }.getOrNull() }
+                if (bitmap != null) latestOnPicked(bitmap) else AppServicesHolder.message?.invoke("Не удалось открыть фото. Попробуйте другой файл или меньший размер.")
+            }
         }
     }
     return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
+
+/** Optional UI toast hook for picker failures (wired by MotivApp). */
+object AppServicesHolder { var message: ((String) -> Unit)? = null }
 
 @Composable
 fun BrandMark(modifier: Modifier = Modifier, size: Int = 34, light: Boolean = false) {
@@ -175,153 +187,66 @@ fun BootScreen(onDone: () -> Unit) {
 fun HomeScreen(state: EditorUiState, vm: EditorViewModel) {
     val pal = LocalMotivPalette.current
     val context = LocalContext.current
-    var pendingMode by remember { mutableStateOf(EditorMode.RETOUCH) }
     var menuOpen by remember { mutableStateOf(false) }
-    val pickPhoto = rememberPhotoPicker { bitmap -> vm.openPhoto(bitmap, pendingMode) }
-    val pickForAi = rememberPhotoPicker { bitmap -> vm.openScreen(AppScreen.AI_STUDIO); }
-
+    val pickPhoto = rememberPhotoPicker { bitmap -> vm.openPhoto(bitmap, EditorMode.RETOUCH) }
+    val features = listOf(
+        Triple(Icons.Rounded.FaceRetouchingNatural, "Ретушь портрета", "Кожа, форма лица, взгляд, губы, макияж, волосы и ручная пластика."),
+        Triple(Icons.Rounded.AutoAwesome, "AI на устройстве", "Фон, умное улучшение, рекомендации для портрета, текст с фото и апскейл."),
+        Triple(Icons.Rounded.FilterVintage, "Свет и эффекты", "15 фильтров, 4 эффекта света и понятные ползунки."),
+        Triple(Icons.Rounded.TextFields, "Текст и стикеры", "Редактируемые слои, подписи и 24 оригинальных стикера."),
+        Triple(Icons.Rounded.Crop, "Точный кадр", "Свободная обрезка, сетка третей и выравнивание горизонта."),
+        Triple(Icons.Rounded.VerifiedUser, "Приватность", "Фото обрабатывается на телефоне и никуда не отправляется.")
+    )
     Box(Modifier.fillMaxSize().background(pal.bg)) {
         Column(Modifier.fillMaxSize()) {
-            // Top bar
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 14.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 BrandMark(size = 34)
                 Spacer(Modifier.width(9.dp))
                 Wordmark(palette = pal, size = 22)
                 Spacer(Modifier.weight(1f))
-                // create icon like the website — cobalt circular action with pen/spark
-                Box(Modifier.size(46.dp).clip(CircleShape).background(Brush.linearGradient(listOf(pal.blueDeep, pal.blue))).clickable {
-                    pendingMode = when (state.selectedHomeMode) {
-                        EditorMode.RETOUCH, EditorMode.EFFECTS -> EditorMode.RETOUCH
-                        else -> EditorMode.BASICS
-                    }
-                    pickPhoto()
-                }, contentAlignment = Alignment.Center) {
-                    MotivGlyph(Glyph.SPARK, Color.White, size = 22.dp)
-                    Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(12.dp))
-                }
-                Spacer(Modifier.width(8.dp))
                 IconCircle(Icons.Rounded.Download, "Обновления", { vm.openScreen(AppScreen.UPDATES) }, palette = pal, container = pal.surface, tint = pal.text, border = true, badge = state.hasFreshUpdate(), size = 44.dp)
                 Spacer(Modifier.width(8.dp))
                 IconCircle(Icons.Rounded.Menu, "Меню", { menuOpen = true }, palette = pal, container = pal.text, tint = pal.bg, size = 44.dp)
             }
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-                Spacer(Modifier.height(10.dp))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)) {
+                Spacer(Modifier.height(24.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.size(6.dp).clip(CircleShape).background(pal.warm))
-                    Text("ТВОЯ ФОТОСТУДИЯ", color = pal.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                    Text("МОТИВ 2.0 · ФОТОРЕДАКТОР", color = pal.muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
                 }
-                Spacer(Modifier.height(8.dp))
-                Text("Что создадим,\n${state.settings.name.lowercase()}?", color = pal.text, style = MaterialTheme.typography.displaySmall, lineHeight = 36.sp)
-                Text("Всё нужное — на устройстве. Без аккаунтов и облаков.", color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("Твой кадр.\nТвой мотив.", color = pal.text, fontWeight = FontWeight.Black, fontSize = 38.sp, lineHeight = 42.sp, letterSpacing = (-1.4).sp)
+                Text("Загрузите фото — редактор найдёт лицо и поможет сделать кадр выразительнее. Всё происходит на устройстве.", color = pal.muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 12.dp))
+                Spacer(Modifier.height(24.dp))
+                // The single primary action on the page.
+                Row(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(pal.blueDeep, pal.blue))).clickable { pickPhoto() }.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Icon(Icons.Rounded.AddAPhoto, null, tint = Color.White, modifier = Modifier.size(23.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Загрузить фото", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 11.dp).clip(RoundedCornerShape(16.dp)).clickable {
+                    val demo = runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.demo_frame) }.getOrNull()
+                    if (demo != null) vm.openPhoto(demo, EditorMode.RETOUCH)
+                }.padding(vertical = 9.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = pal.muted, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Нет фото под рукой? Попробовать на демо", color = pal.muted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                }
+                Spacer(Modifier.height(26.dp))
+                Text("ВОЗМОЖНОСТИ", color = pal.muted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp, modifier = Modifier.padding(start = 2.dp, bottom = 4.dp))
+                features.forEach { (icon, title, text) ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(pal.blueWash), contentAlignment = Alignment.Center) { Icon(icon, null, tint = pal.blue, modifier = Modifier.size(20.dp)) }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(title, color = pal.text, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                            Text(text, color = pal.muted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
+                        }
+                    }
+                }
                 Spacer(Modifier.height(18.dp))
-
-                // Hero card
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.linearGradient(listOf(Color(0xFF101B46), Color(0xFF2138B8), Color(0xFF2F49F5))))) {
-                    Canvas(Modifier.matchParentSize()) {
-                        drawCircle(Color(0x33F7E77A), radius = size.width * 0.36f, center = Offset(size.width * 0.97f, size.height * 0.02f))
-                        drawCircle(Color(0x26FF8A5C), radius = size.width * 0.25f, center = Offset(size.width * 0.9f, size.height * 0.92f))
-                        drawCircle(Color(0x20FFFFFF), radius = size.width * 0.17f, center = Offset(size.width * 0.06f, size.height * 0.96f))
-                        for (i in 0..4) drawCircle(Color(0x44F7E77A), radius = (2 + i % 2) * 1.4.dp.toPx(), center = Offset(size.width * (0.72f + i * 0.052f), size.height * (0.16f + (i % 2) * 0.1f)))
-                    }
-                    Column(Modifier.padding(22.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                                Text("2.0  ·  AI НА УСТРОЙСТВЕ", color = Butter, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                            }
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        Text("Твой кадр.\nТвои правила.", color = Color.White, style = MaterialTheme.typography.headlineLarge, lineHeight = 34.sp)
-                        Spacer(Modifier.height(8.dp))
-                        Text(if (state.selectedHomeMode == EditorMode.RETOUCH) "Открой портрет и начни с умного улучшения." else if (state.selectedHomeMode == EditorMode.EFFECTS) "AI-инструменты: фон, свет, текст и детали." else "Свет, цвет и спокойная композиция.", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
-                        Spacer(Modifier.height(18.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PrimaryButton("Выбрать фото", {
-                                pendingMode = when (state.selectedHomeMode) { EditorMode.EFFECTS -> EditorMode.RETOUCH; else -> state.selectedHomeMode }
-                                pickPhoto()
-                            }, icon = Icons.Rounded.AddAPhoto, color = Color.White, contentColor = Ink, modifier = Modifier.weight(1f))
-                            PrimaryButton("Демо", {
-                                val bmp = runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.demo_frame) }.getOrNull()
-                                if (bmp != null) vm.openPhoto(bmp, when (state.selectedHomeMode) { EditorMode.EFFECTS -> EditorMode.RETOUCH; else -> state.selectedHomeMode })
-                            }, outlined = true, color = Color.White, small = true)
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf(EditorMode.BASICS, EditorMode.RETOUCH, EditorMode.EFFECTS).forEach { mode ->
-                                val label = when (mode) { EditorMode.BASICS -> "Фото"; EditorMode.RETOUCH -> "Ретушь"; else -> "AI" }
-                                val selected = state.selectedHomeMode == mode
-                                Row(Modifier.clip(RoundedCornerShape(50)).background(if (selected) Butter else Color.White.copy(alpha = 0.12f)).clickable { vm.selectHomeMode(mode) }.padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(if (mode == EditorMode.EFFECTS) Icons.Rounded.AutoAwesome else modeIcon(mode), null, tint = if (selected) Ink else Color.White, modifier = Modifier.size(13.dp))
-                                    Spacer(Modifier.width(4.dp)); Text(label, color = if (selected) Ink else Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                    }
-                }
+                Text("МОТИВ ${BuildConfig.VERSION_NAME}  ·  на устройстве  ·  без водяных знаков", color = pal.muted.copy(alpha = 0.65f), fontSize = 10.5.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.height(24.dp))
-
-                // AI strip
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("AI-студия", color = pal.text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    Text("Локально", color = pal.success, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).background(pal.success.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 4.dp))
-                }
-                Text("Настоящие модели на устройстве. Фото никуда не уходят.", color = pal.muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 3.dp, bottom = 10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 12.dp)) {
-                    items(AITool.entries) { tool ->
-                        Column(Modifier.width(132.dp).clip(RoundedCornerShape(22.dp)).background(if (tool == AITool.ENHANCE) Color(0xFF111A16) else pal.surface).border(1.dp, if (tool == AITool.ENHANCE) Color.Transparent else pal.line, RoundedCornerShape(22.dp)).clickable { vm.openScreen(AppScreen.AI_STUDIO) }.padding(14.dp)) {
-                            Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(if (tool == AITool.ENHANCE) Color.White.copy(alpha = 0.12f) else pal.blueWash), contentAlignment = Alignment.Center) {
-                                Icon(aiIcon(tool), null, tint = if (tool == AITool.ENHANCE) Butter else pal.blue, modifier = Modifier.size(21.dp))
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Text(tool.title, color = if (tool == AITool.ENHANCE) Color.White else pal.text, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1)
-                            Text(tool.subtitle.substringBefore(',').take(34), color = if (tool == AITool.ENHANCE) Color.White.copy(alpha = 0.6f) else pal.muted, fontSize = 10.5.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-
-                // Recents
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Последние работы", color = pal.text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    if (state.works.isNotEmpty()) Text("Все (${state.works.size})", color = pal.blue, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { vm.openScreen(AppScreen.WORKS) }.padding(6.dp))
-                }
-                Spacer(Modifier.height(10.dp))
-                if (state.works.isEmpty()) {
-                    MotivCard(modifier = Modifier.fillMaxWidth(), palette = pal, color = pal.surface, border = pal.line) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp)).background(pal.blueWash), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PhotoLibrary, null, tint = pal.blue, modifier = Modifier.size(24.dp)) }
-                            Spacer(Modifier.width(13.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Первый кадр начинается здесь", color = pal.text, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-                                Text("Создайте фото — оно автоматически сохранится в «Моих работах».", color = pal.muted, fontSize = 12.sp, lineHeight = 16.sp)
-                            }
-                        }
-                    }
-                } else {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(state.works.take(6)) { w ->
-                            Column(Modifier.width(124.dp).clickable { vm.openProject(w.id) }) {
-                                PhotoImage(w.thumbnail, Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)).background(pal.bgDeep), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                Text(w.title, color = pal.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-
-                // Update / privacy cards
-                UpdateStatusCard(state, vm, pal)
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(pal.surface).border(1.dp, pal.line, RoundedCornerShape(22.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(pal.success.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.VerifiedUser, null, tint = pal.success, modifier = Modifier.size(21.dp)) }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Всё на устройстве", color = pal.text, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                        Text("Ретушь и AI обрабатывают фото локально. Интернет нужен только для обновлений.", color = pal.muted, fontSize = 11.5.sp, lineHeight = 15.sp)
-                    }
-                }
-                Spacer(Modifier.height(26.dp))
-                Text("МОТИВ ${BuildConfig.VERSION_NAME}  ·  сделано с мотивом", color = pal.muted.copy(alpha = 0.7f), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-                Spacer(Modifier.height(26.dp))
             }
         }
         AnimatedVisibility(visible = menuOpen, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {

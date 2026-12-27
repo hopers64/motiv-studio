@@ -113,7 +113,7 @@ cd android
 **Проверено сборкой:**
 - `compileDebugKotlin` — BUILD SUCCESSFUL после интеграции всех экранов 2.0.
 - `assembleDebug` — BUILD SUCCESSFUL (универсальный debug, 186 077 194 байт; не публикуется как основной APK).
-- `assembleRelease` — BUILD SUCCESSFUL с R8 (`isMinifyEnabled`, `isShrinkResources`) и `abiFilters = arm64-v8a`, debug-ключ. Итог: **55 622 962 байта (~53,05 МБ)**, SHA-256 `9662defd81f7afd24c4c856302448198b393aee4980b6365603e2d8b415da967`.
+- `assembleRelease` — BUILD SUCCESSFUL с R8 (`isMinifyEnabled`, `isShrinkResources`) и `abiFilters = arm64-v8a`, debug-ключ. Итог: **55 622 962 байта (~53,05 МБ)**, SHA-256 `a628cf84f8d0b6df11347b87903349f02f4be7e107572cee00dce25c641d68f7`.
 - `aapt2 dump badging`: `ru.motiv.studio`, versionCode **3**, versionName **2.0.0**, minSdk 26, targetSdk 36, native-code `arm64-v8a`.
 - `apksigner verify --verbose`: Verifies; APK Signature Scheme v2: true.
 - `updates.json` синхронизирован: versionCode 3, versionName 2.0.0, sha256/размер совпадают с APK.

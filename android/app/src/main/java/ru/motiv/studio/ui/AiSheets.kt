@@ -113,7 +113,7 @@ private fun BackgroundSheetContent(state: EditorUiState, vm: EditorViewModel, pa
         return
     }
     if (preview != null) {
-        Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(22.dp)).then(if (state.backgroundMode == BackgroundMode.REMOVE) Modifier.background(checkerboardBrush()) else Modifier.background(pal.bgDeep)).border(1.dp, pal.line, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(22.dp)).background(pal.bgDeep).border(1.dp, pal.line, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
             Image(preview.asImageBitmap(), null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
     }

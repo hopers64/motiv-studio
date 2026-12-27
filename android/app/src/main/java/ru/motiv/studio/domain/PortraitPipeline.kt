@@ -257,6 +257,14 @@ object PortraitPipeline {
         val hair = hairTones[rt.hairTone.coerceIn(0, hairTones.lastIndex)].color
         val blushRx = g.faceW * 0.19f; val blushRy = g.faceH * 0.082f
         val eyes = listOf(g.leftEye to g.faceCx, g.rightEye to g.faceCx)
+        // Natural makeup is applied to existing pixels (tonal shading), never by drawing new
+        // lines/ovals on top of the photo. This keeps lashes, lid texture and brow hairs intact.
+        val eyeShadowColor = eyeshadowTones[rt.eyeshadowTone.coerceIn(0, eyeshadowTones.lastIndex)].color
+        val browTint = browTones[rt.browPencilTone.coerceIn(0, browTones.lastIndex)].color
+        val browCenters = listOf(g.leftBrow, g.rightBrow).filter { it.size >= 3 }.map { mean(it) }
+        val browRx = g.faceW * 0.19f
+        val browRy = max(2.4f, g.faceH * 0.032f)
+        val makeupActive = rt.eyeshadow > 0 || rt.eyeliner > 0 || rt.mascara > 0 || (rt.browPencil > 0 && browCenters.isNotEmpty())
 
         for (i in src.indices) {
             val px = i % w; val py = i / w
@@ -266,7 +274,7 @@ object PortraitPipeline {
             val sk = skin?.get(i) ?: 0f
             if (sk > 0.01f) {
                 if (rt.smooth > 0) {
-                    val wt = clamp01(sk * (rt.smooth / 100f) * 0.72f)
+                    val wt = clamp01(sk * (rt.smooth / 100f) * 0.56f)
                     r = lerp(r, ((light[i] shr 16) and 255).toFloat(), wt); gr = lerp(gr, ((light[i] shr 8) and 255).toFloat(), wt); b = lerp(b, (light[i] and 255).toFloat(), wt)
                 }
                 if (rt.blemish > 0) {
@@ -275,14 +283,14 @@ object PortraitPipeline {
                     val contrastValue = abs(lum - bl) * 4.8f + abs(lum - bs) * 2.4f
                     val redness = max(0f, r - max(gr, b) - 18f) / 255f
                     val spot = clamp01(contrastValue + redness * 2.1f - 0.15f)
-                    val wt = clamp01(sk * (rt.blemish / 100f) * (0.16f + spot * 0.72f))
+                    val wt = clamp01(sk * (rt.blemish / 100f) * (0.12f + spot * 0.54f))
                     val tr = ((strong[i] shr 16) and 255) * 0.6f + ((light[i] shr 16) and 255) * 0.4f
                     val tg = ((strong[i] shr 8) and 255) * 0.6f + ((light[i] shr 8) and 255) * 0.4f
                     val tb = (strong[i] and 255) * 0.6f + (light[i] and 255) * 0.4f
                     r = lerp(r, tr, wt); gr = lerp(gr, tg, wt); b = lerp(b, tb, wt)
                 }
                 if (rt.wrinkles > 0 && wrinkle != null) {
-                    val wt = clamp01(sk * wrinkle[i] * (rt.wrinkles / 100f) * 0.86f)
+                    val wt = clamp01(sk * wrinkle[i] * (rt.wrinkles / 100f) * 0.58f)
                     r = lerp(r, ((strong[i] shr 16) and 255).toFloat(), wt); gr = lerp(gr, ((strong[i] shr 8) and 255).toFloat(), wt); b = lerp(b, (strong[i] and 255).toFloat(), wt)
                 }
                 if (rt.matte > 0 && tzone != null) {
@@ -291,20 +299,20 @@ object PortraitPipeline {
                     r *= 1 - wt * 0.22f; gr *= 1 - wt * 0.19f; b *= 1 - wt * 0.15f
                 }
                 if (rt.tan > 0) {
-                    val wt = clamp01(sk * (rt.tan / 100f) * 0.56f)
+                    val wt = clamp01(sk * (rt.tan / 100f) * 0.40f)
                     r = lerp(r, r * tanMul[0], wt); gr = lerp(gr, gr * tanMul[1], wt); b = lerp(b, b * tanMul[2], wt)
                 }
                 if (rt.blush > 0) {
                     var cheek = 0f
                     for (c in g.cheeks) cheek = max(cheek, gaussian(px - c.x, py - c.y, blushRx, blushRy))
                     if (cheek > 0.01f) {
-                        val wt = clamp01(sk * cheek * (rt.blush / 100f) * 0.62f)
+                        val wt = clamp01(sk * cheek * (rt.blush / 100f) * 0.38f)
                         r = lerp(r, r * 0.36f + Color.red(blush) * 0.64f, wt); gr = lerp(gr, gr * 0.36f + Color.green(blush) * 0.64f, wt); b = lerp(b, b * 0.36f + Color.blue(blush) * 0.64f, wt)
                     }
                 }
             }
             if (rt.lipAmount > 0 && lipsMask != null) {
-                val wt = clamp01(lipsMask[i] * (rt.lipAmount / 100f) * 0.76f)
+                val wt = clamp01(lipsMask[i] * (rt.lipAmount / 100f) * 0.56f)
                 if (wt > 0.005f) {
                     val f = 0.42f + lum * 1.05f
                     r = lerp(r, Color.red(lip) * f, wt); gr = lerp(gr, Color.green(lip) * f, wt); b = lerp(b, Color.blue(lip) * f, wt)
@@ -326,7 +334,7 @@ object PortraitPipeline {
                 val ew = clamp01(1f - (ex * ex) / (rx * rx) - (ey * ey) / (ry * ry))
                 if (ew > 0.01f && rt.eyeBrighten > 0) {
                     val wt = kotlin.math.sqrt(ew) * (rt.eyeBrighten / 100f)
-                    r += (255 - r) * 0.2f * wt; gr += (255 - gr) * 0.22f * wt; b += (255 - b) * 0.2f * wt
+                    r += (255 - r) * 0.13f * wt; gr += (255 - gr) * 0.14f * wt; b += (255 - b) * 0.14f * wt
                 }
                 // ML Kit gives no iris centre, so the geometric eye centre is the best local approximation.
                 val dx = px - eye.cx; val dy = py - eye.cy
@@ -339,7 +347,7 @@ object PortraitPipeline {
                         r = lerp(r, max(gr, b) * 1.06f, wt * 0.86f); gr = lerp(gr, gr * 1.06f, wt * 0.5f)
                     }
                     if (rt.eyeColor > 0) {
-                        val wt = iw * (rt.eyeColor / 100f) * 0.74f
+                        val wt = iw * (rt.eyeColor / 100f) * 0.42f
                         val f = 0.36f + lum * 1.28f
                         r = lerp(r, Color.red(eyeTint) * f, wt); gr = lerp(gr, Color.green(eyeTint) * f, wt); b = lerp(b, Color.blue(eyeTint) * f, wt)
                     }
@@ -352,9 +360,62 @@ object PortraitPipeline {
                     val mx = max(r, max(gr, b)); val mn = min(r, min(gr, b)); val sat = if (mx > 0f) (mx - mn) / mx else 0f
                     val region = mass * (if (lum < 0.5f) 1f else if (lum < 0.72f) 0.72f else if (sat > 0.34f) 0.6f else 0.12f)
                     if (region > 0.02f) {
-                        val wt = clamp01(region * (rt.hairColor / 100f) * 0.82f)
+                        val wt = clamp01(region * (rt.hairColor / 100f) * 0.52f)
                         val f = 0.35f + lum * 1.25f
                         r = lerp(r, Color.red(hair) * f, wt); gr = lerp(gr, Color.green(hair) * f, wt); b = lerp(b, Color.blue(hair) * f, wt)
+                    }
+                }
+            }
+            // -------- Люминанс-зависимый макияж: мягкая тень поверх существующей текстуры --------
+            if (makeupActive) {
+                if (rt.eyeshadow > 0) {
+                    // Soft colour on the mobile lid / crease only where skin is already lit.
+                    var w = 0f
+                    for (eye in listOf(g.leftEye, g.rightEye)) {
+                        val rx = max(6f, eye.width * 0.56f)
+                        val ry = max(3f, eye.height * 0.95f)
+                        val cy = eye.cy - eye.height * 0.50f - ry * 0.34f
+                        w = max(w, gaussian(px - eye.cx, py - cy, rx, ry))
+                    }
+                    if (w > 0.01f && lum > 0.10f) {
+                        val wt = w * (rt.eyeshadow / 100f) * 0.34f
+                        val k = 0.52f + lum * 0.56f
+                        r = lerp(r, Color.red(eyeShadowColor) * k, wt)
+                        gr = lerp(gr, Color.green(eyeShadowColor) * k, wt)
+                        b = lerp(b, Color.blue(eyeShadowColor) * k, wt)
+                    }
+                }
+                if (rt.eyeliner > 0) {
+                    // Deepen the existing lash root along the upper lid instead of painting a stroke.
+                    var w = 0f
+                    for (eye in listOf(g.leftEye, g.rightEye)) {
+                        w = max(w, gaussian(px - eye.cx, py - (eye.cy - eye.height * 0.51f), eye.width * 0.42f, max(1.15f, eye.height * 0.105f)))
+                    }
+                    if (w > 0.01f) {
+                        val wt = (w * (rt.eyeliner / 100f) * 0.62f).coerceAtMost(0.52f)
+                        r *= 1f - wt * 0.80f; gr *= 1f - wt * 0.84f; b *= 1f - wt * 0.82f
+                    }
+                }
+                if (rt.mascara > 0 && lum < 0.52f) {
+                    // Only darker existing hairs in the lash band are enriched; bare skin is untouched.
+                    var w = 0f
+                    for (eye in listOf(g.leftEye, g.rightEye)) {
+                        w = max(w, gaussian(px - eye.cx, py - (eye.cy - eye.height * 0.74f), eye.width * 0.45f, max(1.8f, eye.height * 0.32f)))
+                    }
+                    if (w > 0.015f) {
+                        val dark = (1f - lum / 0.52f).coerceIn(0f, 1f)
+                        val wt = (w * (rt.mascara / 100f) * 0.48f * (0.25f + 0.75f * dark)).coerceAtMost(0.40f)
+                        r *= 1f - wt * 0.72f; gr *= 1f - wt * 0.74f; b *= 1f - wt * 0.72f
+                    }
+                }
+                if (rt.browPencil > 0 && browCenters.isNotEmpty() && lum < 0.56f) {
+                    var w = 0f
+                    for (bc in browCenters) w = max(w, gaussian(px - bc.x, py - bc.y, browRx, browRy))
+                    if (w > 0.015f) {
+                        val hair = (1f - lum / 0.56f).coerceIn(0f, 1f)
+                        val wt = (w * (rt.browPencil / 100f) * 0.50f * (0.35f + 0.65f * hair)).coerceAtMost(0.46f)
+                        val f = 0.30f + lum * 1.18f
+                        r = lerp(r, Color.red(browTint) * f, wt); gr = lerp(gr, Color.green(browTint) * f, wt); b = lerp(b, Color.blue(browTint) * f, wt)
                     }
                 }
             }
@@ -362,7 +423,6 @@ object PortraitPipeline {
         }
         work.setPixels(out, 0, w, 0, 0, w, h)
 
-        drawMakeup(work, g, rt)
         applyGeometry(work, g, rt)
     }
 
@@ -432,23 +492,26 @@ object PortraitPipeline {
     // ---------------------------------------------------------------- warps
     private fun applyGeometry(work: Bitmap, g: Geo, rt: RetouchSettings) {
         if (rt.faceSlim != 0) {
-            val k = (rt.faceSlim / 50f).coerceIn(-1f, 1f) * 0.17f
-            val rx = g.faceW * 0.62f; val ry = g.faceH * 0.63f
-            warp(work, (g.faceCx - g.faceW * 0.95f).toInt(), (g.topY - g.faceH * 0.12f).toInt(), (g.faceCx + g.faceW * 0.95f).toInt(), (g.chinY + g.faceH * 0.12f).toInt()) { x, y ->
+            val k = (rt.faceSlim / 50f).coerceIn(-1f, 1f) * 0.095f
+            val rx = g.faceW * 0.58f; val ry = g.faceH * 0.46f
+            // Bias the deformation to the lower cheeks/jaw and keep the eye/nose centre anchored.
+            warp(work, (g.faceCx - g.faceW * 0.88f).toInt(), (g.topY + g.faceH * 0.06f).toInt(), (g.faceCx + g.faceW * 0.88f).toInt(), (g.chinY + g.faceH * 0.1f).toInt()) { x, y ->
                 val dx = x - g.faceCx; val dy = y - g.faceCy
-                val wt = exp(-((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry)) * 1.25f)
-                Pair(g.faceCx + dx * (1 + k * wt), y)
+                val centred = dy - g.faceH * 0.16f
+                val wt = exp(-((dx * dx) / (rx * rx) + (centred * centred) / (ry * ry)) * 1.9f)
+                val edge = (abs(dx) / (g.faceW * 0.62f)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+                Pair(g.faceCx + dx * (1 + k * wt * edge), y)
             }
         }
         if (rt.eyeEnlarge > 0) {
             val amount = rt.eyeEnlarge / 100f
             for (eye in listOf(g.leftEye, g.rightEye)) {
-                val r = eye.width * 1.05f
+                val r = eye.width * 0.95f
                 warp(work, (eye.cx - r).toInt(), (eye.cy - r).toInt(), (eye.cx + r).toInt(), (eye.cy + r).toInt()) { x, y ->
                     val dx = x - eye.cx; val dy = y - eye.cy; val dist = sqrt(dx * dx + dy * dy)
                     if (dist >= r) Pair(x, y) else {
                         val fall = (1 - dist * dist / (r * r)).pow(2)
-                        val scale = 1 + amount * 0.23f * fall
+                        val scale = 1 + amount * 0.135f * fall
                         Pair(eye.cx + dx / scale, eye.cy + dy / scale)
                     }
                 }
@@ -466,7 +529,7 @@ object PortraitPipeline {
                     if (abs(dx) >= r) Pair(x, y) else {
                         val fx = (1 - dx * dx / (r * r)).pow(2)
                         val fy = cos((y - midY) / span * (Math.PI / 2).toFloat()).pow(2)
-                        Pair(axis + dx * (1 + amount * 0.26f * fx * fy), y)
+                        Pair(axis + dx * (1 + amount * 0.13f * fx * fy), y)
                     }
                 }
             }
@@ -474,7 +537,7 @@ object PortraitPipeline {
         if (rt.smile > 0) {
             val amount = rt.smile / 100f
             for (corner in listOf(g.mouthLeft, g.mouthRight)) {
-                val r = g.faceW * 0.15f; val lift = g.faceH * 0.026f * amount
+                val r = g.faceW * 0.15f; val lift = g.faceH * 0.017f * amount
                 warp(work, (corner.x - r).toInt(), (corner.y - r).toInt(), (corner.x + r).toInt(), (corner.y + r * 0.5f).toInt()) { x, y -> Pair(x, y + lift * gaussian(x - corner.x, y - corner.y, r * 0.72f, r * 0.62f)) }
             }
         }
@@ -483,7 +546,7 @@ object PortraitPipeline {
             for (brow in listOf(g.leftBrow, g.rightBrow)) {
                 if (brow.size < 3) continue
                 val center = mean(brow)
-                val r = g.faceW * 0.2f; val lift = g.faceH * 0.022f * amount
+                val r = g.faceW * 0.2f; val lift = g.faceH * 0.014f * amount
                 warp(work, (center.x - r).toInt(), (center.y - r).toInt(), (center.x + r).toInt(), (center.y + r).toInt()) { x, y -> Pair(x, y + lift * gaussian(x - center.x, y - center.y, r * 0.75f, r * 0.48f)) }
             }
         }

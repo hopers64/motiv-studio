@@ -9,7 +9,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import android.os.SystemClock
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -275,6 +277,8 @@ fun MotivSlider(
     accent: Color = palette.blue, ticks: Int = 5
 ) {
     val haptic = LocalHapticFeedback.current
+    val currentOnChange by androidx.compose.runtime.rememberUpdatedState(onValueChange)
+    val currentOnHintShown by androidx.compose.runtime.rememberUpdatedState(onHintShown)
     val hintAnim = remember { Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(showHint) {
         if (showHint) {
@@ -283,7 +287,7 @@ fun MotivSlider(
                 hintAnim.animateTo(0.78f, tween(620, easing = FastOutSlowInEasing))
                 hintAnim.animateTo(0.22f, tween(620, easing = FastOutSlowInEasing))
             }
-            onHintShown()
+            currentOnHintShown()
         }
     }
     val fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
@@ -294,16 +298,50 @@ fun MotivSlider(
         }
         Spacer(Modifier.height(2.dp))
         Box(
-            Modifier.fillMaxWidth().height(48.dp).pointerInput(range, value) {
-                detectDragGestures(
-                    onDragStart = { offset -> commitSlider(offset.x, size.width, range, onValueChange, haptic, haptics) },
-                    onDrag = { change, _ -> change.consume(); commitSlider(change.position.x, size.width, range, onValueChange, haptic, haptics) }
-                )
-            }.pointerInput(range, value, resetValue) {
-                detectTapGestures(
-                    onDoubleTap = { if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress); onValueChange(resetValue) },
-                    onTap = { commitSlider(it.x, size.width, range, onValueChange, haptic, haptics) }
-                )
+            Modifier.fillMaxWidth().height(48.dp).pointerInput(range, resetValue) {
+                // Immediate tracking: no touch-slop delay, one single gesture detector. Updating on
+                // DOWN makes the thumb land under the finger at once; moving events are consumed so
+                // a parent vertical scroll cannot steal a horizontal slider drag.
+                var lastTapAt = 0L
+                var lastTapPos = Offset.Zero
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val fullWidth = size.width.toFloat()
+                    val minV = range.start
+                    val span = range.endInclusive - range.start
+                    val padPx = fullWidth * 0.036f
+                    fun applyX(x: Float) {
+                        val f = ((x - padPx) / (fullWidth - padPx * 2f)).coerceIn(0f, 1f)
+                        val raw = minV + f * span
+                        val next = if (span <= 100.5f) raw.roundToInt().toFloat().coerceIn(range.start, range.endInclusive) else raw
+                        currentOnChange(next)
+                    }
+                    applyX(down.position.x)
+                    var moved = false
+                    var last = down.position
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val ch = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!ch.pressed) break
+                        if ((ch.position - last).getDistance() > 0.4f) {
+                            moved = true
+                            last = ch.position
+                            applyX(ch.position.x)
+                            ch.consume()
+                        }
+                    }
+                    if (!moved) {
+                        val now = SystemClock.uptimeMillis()
+                        if (now - lastTapAt in 20..340 && (down.position - lastTapPos).getDistance() < 48.dp.toPx()) {
+                            if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            currentOnChange(resetValue)
+                            lastTapAt = 0L
+                        } else {
+                            lastTapAt = now
+                            lastTapPos = down.position
+                        }
+                    }
+                }
             }
         ) {
             Canvas(Modifier.fillMaxWidth().height(48.dp)) {

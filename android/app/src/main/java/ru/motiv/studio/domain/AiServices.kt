@@ -27,12 +27,20 @@ object BackgroundAi {
      */
     suspend fun cutout(source: Bitmap): Bitmap? = withContext(Dispatchers.IO) {
         var segmenter: com.google.mlkit.vision.segmentation.Segmenter? = null
+        var working: Bitmap? = null
         try {
+            // Segmentation runs on a bounded copy. This keeps peak memory low on 12–48 MP photos
+            // and prevents the native detector from being killed by the OS during a picker return.
+            val longest = max(source.width, source.height)
+            working = if (longest > 1600) {
+                val k = 1600f / longest
+                Bitmap.createScaledBitmap(source, max(1, (source.width * k).roundToInt()), max(1, (source.height * k).roundToInt()), true)
+            } else source
             val options = SelfieSegmenterOptions.Builder()
                 .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
                 .build()
             segmenter = Segmentation.getClient(options)
-            val image = InputImage.fromBitmap(source, 0)
+            val image = InputImage.fromBitmap(working, 0)
             val mask: SegmentationMask = Tasks.await(segmenter.process(image), 35, TimeUnit.SECONDS)
             val mw = mask.width; val mh = mask.height
             val buffer = mask.buffer
@@ -41,9 +49,9 @@ object BackgroundAi {
             val count = mw * mh
             val confidence = FloatArray(count)
             for (i in 0 until count) confidence[i] = if (buffer.hasRemaining()) buffer.float.coerceIn(0f, 1f) else 0f
-            val w = source.width; val h = source.height
+            val w = working.width; val h = working.height
             val src = IntArray(w * h)
-            source.getPixels(src, 0, w, 0, 0, w, h)
+            working.getPixels(src, 0, w, 0, 0, w, h)
             val out = IntArray(w * h)
             // Soft edge: confidence 0.12..0.88 maps smoothly to alpha, preserving anti-aliased hairs.
             for (y in 0 until h) {
@@ -64,6 +72,7 @@ object BackgroundAi {
             null
         } finally {
             runCatching { segmenter?.close() }
+            if (working != null && working !== source) runCatching { working?.recycle() }
         }
     }
 }

@@ -115,7 +115,7 @@ object PhotoRenderer {
 
         val needsPixelPass = PortraitPipeline.hasActive(retouch, effects) || adjustments.sharpness > 0 || adjustments.denoise > 0
         if (needsPixelPass) {
-            val cap = if (maxDimension != null) (maxDimension * 1.25f).roundToInt() else max(source.width, source.height)
+            val cap = if (maxDimension != null) maxDimension else max(source.width, source.height)
             if (max(source.width, source.height) > cap) {
                 val f = cap.toFloat() / max(source.width, source.height)
                 val scaled = Bitmap.createScaledBitmap(source, max(1, (source.width * f).roundToInt()), max(1, (source.height * f).roundToInt()), true)

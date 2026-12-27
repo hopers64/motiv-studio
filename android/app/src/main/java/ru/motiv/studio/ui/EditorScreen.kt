@@ -378,6 +378,15 @@ private fun EditorControls(state: EditorUiState, vm: EditorViewModel, pal: Motiv
     }
 }
 
+private fun shortRetouchLabel(tool: RetouchTool): String = when (tool) {
+    RetouchTool.AUTO -> "Автопортрет"; RetouchTool.SMOOTH -> "Аэрограф"; RetouchTool.BLEMISH -> "Недостатки"; RetouchTool.WRINKLES -> "Морщины"
+    RetouchTool.MATTE -> "Матовость"; RetouchTool.TAN -> "Загар"; RetouchTool.BLUSH -> "Румянец"; RetouchTool.FACE_SLIM -> "Похудение"
+    RetouchTool.EYE_ENLARGE -> "Глаза"; RetouchTool.NOSE_SLIM -> "Нос"; RetouchTool.SMILE -> "Улыбка"; RetouchTool.BROW_LIFT -> "Брови"
+    RetouchTool.EYE_BRIGHTEN -> "Блеск глаз"; RetouchTool.RED_EYE -> "Красные глаза"; RetouchTool.EYE_COLOR -> "Цвет глаз"; RetouchTool.LIP_COLOR -> "Губы"
+    RetouchTool.TEETH -> "Зубы"; RetouchTool.EYESHADOW -> "Тени"; RetouchTool.EYELINER -> "Подводка"; RetouchTool.MASCARA -> "Тушь"
+    RetouchTool.BROW_PENCIL -> "Карандаш"; RetouchTool.HAIR_COLOR -> "Волосы"; RetouchTool.LIQUIFY -> "Пластика"
+}
+
 @Composable
 private fun BasicsControls(state: EditorUiState, vm: EditorViewModel, pal: MotivPalette, hintConsumed: Boolean, onCrop: (Boolean) -> Unit, pickNewPhoto: () -> Unit, onHintShown: () -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -441,14 +450,19 @@ private fun FiltersControls(state: EditorUiState, vm: EditorViewModel, pal: Moti
 
 @Composable
 private fun RetouchControls(state: EditorUiState, vm: EditorViewModel, pal: MotivPalette, hintConsumed: Boolean, onCrop: (Boolean) -> Unit, onHintShown: () -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(RetouchGroup.entries) { group -> Pill(group.label, state.retouchGroup == group, { vm.selectRetouchGroup(group) }, palette = pal, icon = retouchGroupIcon(group)) } }
-    Spacer(Modifier.height(7.dp))
-    val tools = toolsFor(state.retouchGroup)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 5.dp)) {
-        items(tools) { tool ->
+    // ONE rail instead of "category chips + tool chips". Tools are ordered by category and the
+    // first tile of each category carries a tiny caption, so the user has a single place to choose.
+    val allTools = RetouchTool.entries
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 4.dp)) {
+        itemsIndexed(allTools) { index, tool ->
             val selected = state.retouchTool == tool
-            Row(Modifier.clip(RoundedCornerShape(13.dp)).background(if (selected) pal.blueWash else pal.bg).border(1.dp, if (selected) pal.blue.copy(alpha = 0.65f) else pal.line, RoundedCornerShape(13.dp)).clickable { vm.selectRetouchTool(tool) }.padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(retouchToolIcon(tool), null, tint = if (selected) pal.blue else pal.muted, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text(if (tool == RetouchTool.EYE_COLOR) "Цвет глаз" else tool.label, color = if (selected) pal.text else pal.textSoft, fontSize = 11.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+            val firstOfGroup = index == 0 || allTools[index - 1].group != tool.group
+            Column(Modifier.width(74.dp).clip(RoundedCornerShape(14.dp)).background(if (selected) pal.blueWash else Color.Transparent).clickable { vm.selectRetouchTool(tool) }.padding(vertical = 2.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (firstOfGroup) tool.group.label else "", color = pal.muted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, letterSpacing = 0.4.sp, modifier = Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) pal.blueWash else pal.bg).border(1.dp, if (selected) pal.blue.copy(alpha = 0.7f) else pal.line, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                    Icon(retouchToolIcon(tool), null, tint = if (selected) pal.blue else pal.textSoft, modifier = Modifier.size(19.dp))
+                }
+                Text(shortRetouchLabel(tool), color = if (selected) pal.blue else pal.textSoft, fontSize = 9.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp).height(13.dp))
             }
         }
     }
@@ -558,8 +572,6 @@ private fun LayersControls(state: EditorUiState, vm: EditorViewModel, pal: Motiv
 
 @Composable
 private fun EffectsControls(state: EditorUiState, vm: EditorViewModel, pal: MotivPalette) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) { itemsIndexed(effectRecipes) { index, recipe -> val active = state.effects == recipe.second; Pill(recipe.first, active, { vm.applyEffectRecipe(index) }, palette = pal, icon = Icons.Rounded.AutoAwesome) } }
-    Spacer(Modifier.height(8.dp))
     LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 4.dp)) {
         itemsIndexed(EffectTool.entries) { index, tool ->
             val selected = state.effectTool == tool
@@ -585,14 +597,10 @@ private fun EffectsControls(state: EditorUiState, vm: EditorViewModel, pal: Moti
 
 @Composable
 private fun StickersControls(state: EditorUiState, vm: EditorViewModel, pal: MotivPalette) {
-    var pack by remember { mutableStateOf(StickerPack.BASIC) }
     val selected = state.layers.firstOrNull { it.id == state.selectedLayerId && it.kind == LayerKind.STICKER }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(StickerPack.entries) { p -> Pill(p.label, pack == p, { pack = p }, palette = pal, icon = stickerPackIcon(p)) }
-        item { if (selected != null) Pill("Слой стикера", true, { vm.selectBasicsTool(BasicsTool.LAYERS); vm.selectMode(EditorMode.BASICS) }, palette = pal, icon = Icons.Rounded.Tune) }
-    }
-    val kinds = StickerKind.entries.filter { it.pack == pack }
-    val stickers = remember(pack, pal.dark) {
+    // Single rail with tiny pack captions — no second row of pack chips.
+    val kinds = StickerKind.entries
+    val stickers = remember(pal.dark) {
         kinds.map { kind ->
             val bmp = Bitmap.createBitmap(112, 112, Bitmap.Config.ARGB_8888)
             val c = android.graphics.Canvas(bmp)
@@ -601,12 +609,14 @@ private fun StickersControls(state: EditorUiState, vm: EditorViewModel, pal: Mot
             kind to bmp
         }
     }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 3.dp)) {
-        items(stickers) { (kind, bmp) ->
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 3.dp)) {
+        itemsIndexed(stickers) { index, (kind, bmp) ->
+            val firstOfPack = index == 0 || kinds[index - 1].pack != kind.pack
             val isSelected = selected?.sticker == kind
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(62.dp).clip(RoundedCornerShape(17.dp)).background(if (isSelected) pal.blueWash else pal.bg).border(1.dp, if (isSelected) pal.blue else pal.line, RoundedCornerShape(17.dp)).clickable { vm.addSticker(kind) }, contentAlignment = Alignment.Center) { Image(bmp.asImageBitmap(), kind.label, modifier = Modifier.size(48.dp)) }
-                Text(kind.label, color = pal.muted, fontSize = 9.5.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(62.dp)) {
+                Text(if (firstOfPack) kind.pack.label else "", color = pal.muted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, letterSpacing = 0.4.sp, modifier = Modifier.height(12.dp))
+                Box(Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)).background(if (isSelected) pal.blueWash else pal.bg).border(1.dp, if (isSelected) pal.blue else pal.line, RoundedCornerShape(16.dp)).clickable { vm.addSticker(kind) }, contentAlignment = Alignment.Center) { Image(bmp.asImageBitmap(), kind.label, modifier = Modifier.size(45.dp)) }
+                Text(kind.label, color = pal.muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp).height(12.dp))
             }
         }
     }

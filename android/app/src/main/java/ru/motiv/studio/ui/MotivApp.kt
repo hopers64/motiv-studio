@@ -35,6 +35,7 @@ import ru.motiv.studio.ui.theme.SunlitPalette
 fun MotivApp(viewModel: EditorViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
     AppServicesContextHolder.context = LocalContext.current.applicationContext
+    AppServicesHolder.message = { text -> viewModel.postMessage(text) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
         val message = state.message

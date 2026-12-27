@@ -83,6 +83,8 @@ class EditorViewModel : ViewModel() {
     private val context get() = AppServices.appContext
 
     private var previewJob: Job? = null
+    private var previewDirty = false
+    private var previewImmediate = false
     private var backgroundJob: Job? = null
     private var autosaveJob: Job? = null
     private var updateJob: Job? = null
@@ -388,22 +390,45 @@ class EditorViewModel : ViewModel() {
     // Preview pump
     // ---------------------------------------------------------------------------------------------
 
-    private fun cancelPreview() { previewJob?.cancel(); previewJob = null }
-
-    private fun schedulePreview(immediate: Boolean = false) {
+    private fun cancelPreview() {
         previewJob?.cancel()
+        previewJob = null
+        previewDirty = false
+        previewImmediate = false
+    }
+
+    /**
+     * Single-flight, conflating preview pump. The slider/state updates immediately; while a heavy
+     * render is running, newer requests only mark the job dirty. When the current frame finishes,
+     * exactly one render of the latest state is started. This prevents a queue of stale renders
+     * from accumulating while the user drags a slider.
+     */
+    private fun schedulePreview(immediate: Boolean = false) {
+        previewDirty = true
+        if (immediate) previewImmediate = true
+        if (previewJob?.isActive == true) return
         previewJob = viewModelScope.launch {
-            if (!immediate) delay(60)
-            val s = _uiState.value
-            val original = s.original ?: return@launch
-            _uiState.update { if (it.preview == null) it.copy(rendering = true) else it }
-            val rendered = withContext(Dispatchers.Default) {
-                runCatching { PhotoRenderer.render(original, s.preset, s.adjustments, s.layers, s.crop, 1400, s.retouch, s.effects, geometry) }.getOrNull()
-            }
-            if (rendered != null && _uiState.value.original === original) {
-                _uiState.update { it.copy(preview = rendered, rendering = false) }
-            } else {
-                _uiState.update { it.copy(rendering = false) }
+            val myJob = coroutineContext[Job]
+            try {
+                while (previewDirty) {
+                    if (!previewImmediate) delay(16)
+                    previewDirty = false
+                    previewImmediate = false
+                    val s = _uiState.value
+                    val original = s.original ?: break
+                    if (s.preview == null) _uiState.update { it.copy(rendering = true) }
+                    val rendered = withContext(Dispatchers.Default) {
+                        runCatching { PhotoRenderer.render(original, s.preset, s.adjustments, s.layers, s.crop, 1100, s.retouch, s.effects, geometry) }.getOrNull()
+                    }
+                    if (rendered != null && _uiState.value.original === original) {
+                        _uiState.update { it.copy(preview = rendered, rendering = false) }
+                    } else if (rendered == null && _uiState.value.original === original) {
+                        _uiState.update { it.copy(rendering = false) }
+                    }
+                }
+            } finally {
+                if (previewJob === myJob) previewJob = null
+                if (previewDirty && _uiState.value.screen == AppScreen.EDITOR) schedulePreview(previewImmediate)
             }
         }
     }
@@ -433,7 +458,7 @@ class EditorViewModel : ViewModel() {
     fun selectMode(mode: EditorMode) = _uiState.update { it.copy(mode = mode, selectedLayerId = if (mode == EditorMode.STICKERS) it.selectedLayerId else null) }
     fun selectBasicsTool(tool: BasicsTool) = _uiState.update { it.copy(basicsTool = tool) }
     fun selectRetouchGroup(group: RetouchGroup) = _uiState.update { it.copy(retouchGroup = group, retouchTool = toolsFor(group).first()) }
-    fun selectRetouchTool(tool: RetouchTool) = _uiState.update { it.copy(retouchTool = tool) }
+    fun selectRetouchTool(tool: RetouchTool) = _uiState.update { it.copy(retouchTool = tool, retouchGroup = tool.group) }
     fun selectEffectTool(tool: EffectTool) = _uiState.update { it.copy(effectTool = tool) }
     fun setBrushSize(value: Int) = _uiState.update { it.copy(brushSize = value.coerceIn(3, 22)) }
     fun setBrushStrength(value: Int) = _uiState.update { it.copy(brushStrength = value.coerceIn(10, 100)) }
@@ -472,9 +497,10 @@ class EditorViewModel : ViewModel() {
     fun setRetouchValue(value: Int) {
         val tool = _uiState.value.retouchTool
         if (tool == RetouchTool.AUTO || tool == RetouchTool.LIQUIFY) return
+        val wasZero = _uiState.value.retouch.amount(tool) == 0
         pushUndo("retouch-${tool.name}")
         _uiState.update { it.copy(retouch = it.retouch.withAmount(tool, value)) }
-        updateProfile { it.copy(retouchesApplied = it.retouchesApplied + 1, favoriteTool = "Ретушь") }
+        if (wasZero && value != 0) updateProfile { it.copy(retouchesApplied = it.retouchesApplied + 1, favoriteTool = "Ретушь") }
         schedulePreview(); scheduleAutosave()
     }
 
