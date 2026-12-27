@@ -13,10 +13,15 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import ru.motiv.studio.model.Adjustments
 import ru.motiv.studio.model.EditorPreset
+import ru.motiv.studio.model.EffectSettings
+import ru.motiv.studio.model.RetouchSettings
+import ru.motiv.studio.model.StickerKind
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Pixel-independent look shared by preview and export.
@@ -81,7 +86,42 @@ object PhotoRenderer {
         captionEnabled: Boolean,
         caption: String,
         aspect: Float?,
-        maxDimension: Int? = 1080
+        maxDimension: Int? = 1080,
+        retouch: RetouchSettings = RetouchSettings(),
+        effects: EffectSettings = EffectSettings(),
+        geometry: FaceGeometry? = null,
+        sticker: StickerKind? = null
+    ): Bitmap {
+        var workingSource: Bitmap = source
+        var ownedInput: Bitmap? = null
+        var ownedProcessed: Bitmap? = null
+        if (PortraitPipeline.hasActive(retouch, effects)) {
+            val cap = if (maxDimension != null) (maxDimension * 1.2f).roundToInt() else max(source.width, source.height)
+            if (max(source.width, source.height) > cap) {
+                val scale = cap.toFloat() / max(source.width, source.height)
+                val scaled = Bitmap.createScaledBitmap(source, max(1, (source.width * scale).roundToInt()), max(1, (source.height * scale).roundToInt()), true)
+                if (scaled !== source) { ownedInput = scaled; workingSource = scaled }
+            }
+            val processed = PortraitPipeline.apply(workingSource, geometry, retouch, effects)
+            if (processed != null) { ownedProcessed = processed; workingSource = processed }
+        }
+        try {
+            return renderInternal(workingSource, preset, adjustments, captionEnabled, caption, aspect, maxDimension, sticker)
+        } finally {
+            ownedProcessed?.recycle()
+            ownedInput?.recycle()
+        }
+    }
+
+    private fun renderInternal(
+        source: Bitmap,
+        preset: EditorPreset,
+        adjustments: Adjustments,
+        captionEnabled: Boolean,
+        caption: String,
+        aspect: Float?,
+        maxDimension: Int?,
+        sticker: StickerKind?
     ): Bitmap {
         val look = lookFor(preset, adjustments)
         var srcX = 0f
@@ -157,7 +197,65 @@ object PhotoRenderer {
         if (captionEnabled && caption.isNotBlank()) {
             drawCaption(canvas, caption.trim(), outW.toFloat(), outH.toFloat())
         }
+        if (sticker != null) drawSticker(canvas, sticker, outW.toFloat(), outH.toFloat())
         return result
+    }
+
+    private fun drawSticker(canvas: Canvas, sticker: StickerKind, width: Float, height: Float) {
+        val unit = min(width, height)
+        val cx = width * 0.82f
+        val cy = height * 0.19f
+        val radius = unit * 0.085f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        when (sticker) {
+            StickerKind.SPARK -> {
+                paint.color = Color.rgb(247, 231, 122)
+                val path = android.graphics.Path().apply {
+                    moveTo(cx, cy - radius)
+                    quadTo(cx + radius * 0.16f, cy - radius * 0.16f, cx + radius, cy)
+                    quadTo(cx + radius * 0.16f, cy + radius * 0.16f, cx, cy + radius)
+                    quadTo(cx - radius * 0.16f, cy + radius * 0.16f, cx - radius, cy)
+                    quadTo(cx - radius * 0.16f, cy - radius * 0.16f, cx, cy - radius)
+                    close()
+                }
+                canvas.drawPath(path, paint)
+            }
+            StickerKind.HEART -> {
+                paint.color = Color.rgb(255, 106, 61)
+                val path = android.graphics.Path().apply {
+                    moveTo(cx, cy + radius * 0.86f)
+                    cubicTo(cx - radius * 1.32f, cy + radius * 0.04f, cx - radius * 0.92f, cy - radius * 0.94f, cx, cy - radius * 0.28f)
+                    cubicTo(cx + radius * 0.92f, cy - radius * 0.94f, cx + radius * 1.32f, cy + radius * 0.04f, cx, cy + radius * 0.86f)
+                    close()
+                }
+                canvas.drawPath(path, paint)
+            }
+            StickerKind.STAR -> {
+                paint.color = Color.rgb(247, 231, 122)
+                val path = android.graphics.Path().apply {
+                    for (i in 0 until 10) {
+                        val a = -Math.PI / 2 + i * Math.PI / 5
+                        val rr = if (i % 2 == 0) radius else radius * 0.46f
+                        val x = cx + cos(a).toFloat() * rr
+                        val y = cy + sin(a).toFloat() * rr
+                        if (i == 0) moveTo(x, y) else lineTo(x, y)
+                    }
+                    close()
+                }
+                canvas.drawPath(path, paint)
+            }
+            StickerKind.TAPE -> {
+                paint.color = Color.argb(230, 243, 232, 201)
+                canvas.save(); canvas.rotate(-9f, cx, cy)
+                canvas.drawRoundRect(RectF(cx - radius * 1.45f, cy - radius * 0.42f, cx + radius * 1.45f, cy + radius * 0.42f), radius * 0.12f, radius * 0.12f, paint)
+                canvas.restore()
+            }
+            StickerKind.BUBBLE -> {
+                paint.color = Color.rgb(47, 73, 245)
+                canvas.drawRoundRect(RectF(cx - radius * 1.3f, cy - radius * 0.72f, cx + radius * 1.3f, cy + radius * 0.62f), radius * 0.62f, radius * 0.62f, paint)
+                canvas.drawRoundRect(RectF(cx - radius * 0.2f, cy + radius * 0.4f, cx + radius * 0.3f, cy + radius * 1.06f), radius * 0.1f, radius * 0.1f, paint)
+            }
+        }
     }
 
     private fun drawCaption(canvas: Canvas, caption: String, width: Float, height: Float) {

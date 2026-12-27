@@ -54,7 +54,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --console=plain
+          ./gradlew testDebugUnitTest assembleDebug --console=plain
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
