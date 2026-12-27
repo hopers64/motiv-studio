@@ -116,6 +116,27 @@ class EditorViewModel : ViewModel() {
         if (settings.autoCheckUpdates) checkForUpdates()
     }
 
+    /** Drop only regenerable preview bitmaps; the user's original, edit state and undo stay intact. */
+    fun onAppBackgrounded() {
+        _uiState.update { it.copy(filterPreviews = emptyList(), effectPreviews = emptyList(), templatePreviews = emptyMap()) }
+    }
+
+    /** Rebuild previews that were intentionally dropped while the app was in the background. */
+    fun onAppForegrounded() {
+        val s = _uiState.value
+        if (s.templatePreviews.isEmpty()) buildTemplatePreviews()
+        if (s.screen == AppScreen.EDITOR && s.original != null && (s.filterPreviews.isEmpty() || s.effectPreviews.isEmpty())) {
+            generateLivePreviews(s.original)
+        }
+    }
+
+    /** Moderate/lower memory: shed the template thumbnails first; they are rebuilt on return. */
+    fun onTrimMemory(level: Int) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE) {
+            _uiState.update { it.copy(templatePreviews = emptyMap()) }
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Shell, boot, navigation, settings
     // ---------------------------------------------------------------------------------------------

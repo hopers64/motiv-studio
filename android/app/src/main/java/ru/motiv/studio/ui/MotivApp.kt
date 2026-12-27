@@ -14,13 +14,18 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ru.motiv.studio.AppServices
 import ru.motiv.studio.editor.EditorViewModel
 import ru.motiv.studio.model.AppScreen
 import ru.motiv.studio.model.ThemeMode
@@ -36,6 +41,25 @@ fun MotivApp(viewModel: EditorViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
     AppServicesContextHolder.context = LocalContext.current.applicationContext
     AppServicesHolder.message = { text -> viewModel.postMessage(text) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(viewModel, lifecycleOwner) {
+        // Bitmap memory hygiene: previews are derivable caches. Drop them while the app is hidden
+        // or the OS reports moderate pressure, and rebuild them on the next visible frame.
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> viewModel.onAppBackgrounded()
+                Lifecycle.Event.ON_START -> viewModel.onAppForegrounded()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        val trimCallback: (Int) -> Unit = { level -> viewModel.onTrimMemory(level) }
+        AppServices.onTrimMemory = trimCallback
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (AppServices.onTrimMemory === trimCallback) AppServices.onTrimMemory = null
+        }
+    }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
         val message = state.message

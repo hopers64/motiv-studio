@@ -12,8 +12,8 @@ android {
         applicationId = "ru.motiv.studio"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "2.0.5"
+        versionCode = 9
+        versionName = "2.0.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         // Native AI/OCR runtimes ship four ABIs each. 2.0 targets modern 64-bit phones to keep the
