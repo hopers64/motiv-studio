@@ -106,3 +106,23 @@ cd android
 ```
 
 Актуальный SHA-256 APK 1.0.0: `d61312ba893b716ec59ae66812795485d0fbc1bf13397362920c236c2e780efa`.
+
+
+## 7. Android 2.0 — фактический статус на 28.12.2026
+
+**Проверено сборкой:**
+- `compileDebugKotlin` — BUILD SUCCESSFUL после интеграции всех экранов 2.0.
+- `assembleDebug` — BUILD SUCCESSFUL (универсальный debug, 186 077 194 байт; не публикуется как основной APK).
+- `assembleRelease` — BUILD SUCCESSFUL с R8 (`isMinifyEnabled`, `isShrinkResources`) и `abiFilters = arm64-v8a`, debug-ключ. Итог: **55 622 962 байта (~53,05 МБ)**, SHA-256 `9662defd81f7afd24c4c856302448198b393aee4980b6365603e2d8b415da967`.
+- `aapt2 dump badging`: `ru.motiv.studio`, versionCode **3**, versionName **2.0.0**, minSdk 26, targetSdk 36, native-code `arm64-v8a`.
+- `apksigner verify --verbose`: Verifies; APK Signature Scheme v2: true.
+- `updates.json` синхронизирован: versionCode 3, versionName 2.0.0, sha256/размер совпадают с APK.
+- **JVM-тесты: 5 старых + 5 новых = 10** (`ModelSanityTest` + `V2SanityTest`): сравнение версий, ретушь/палитры/эффекты, CropTransform, 5 режимов/15 пресетов, 24 стикера/5 паков, 10 шаблонов и их слои, границы Smart Enhance-дельт. Компилируются через `compileDebugUnitTestKotlin` в составе сборки; локально worker Gradle на Windows не стартует, поэтому результат должен подтвердить CI (`testDebugUnitTest`).
+
+**Не проверено (обязательный ручной smoke перед распространением):**
+- Установка и запуск APK 2.0.0 на реальном arm64-устройстве/эмуляторе: тестового устройства/AVD в окружении нет.
+- Фактическая работа ML Kit Selfie Segmentation, ML Kit Face Detection после R8, Tesseract rus/eng, TFLite Real-ESRGAN (память, скорость, качество, швы), жестов zoom/crop/liquify, автосохранения Room-less ProjectStore, экспорта в галерею и шаринга.
+- Обновление 1.0.0→2.0.0 через встроенный установщик (манифест уже сообщает 2.0.0; APK 1.0.0 выложен как артефакт прежнего релиза).
+- Инструментальные/Compose UI-тесты не написаны; скриншоты новых Android-экранов не снимались (в окружении нет устройства).
+
+**Известные ограничения релиза:** RU-only интерфейс (EN не реализован), HEIF скрыт, ручные healing/clone кисти не сделаны, AI Upscale без overlap-тайлинга и ограничен входом 1280 px, APK только arm64-v8a, подпись debug-ключом. Полный список — в [android-2.0.md](android-2.0.md).

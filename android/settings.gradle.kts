@@ -11,6 +11,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Tesseract4Android (Apache-2.0) is published on JitPack; used only for the OCR wrapper.
+        maven(url = "https://jitpack.io")
     }
 }
 

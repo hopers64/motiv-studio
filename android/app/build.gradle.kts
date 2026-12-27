@@ -12,15 +12,22 @@ android {
         applicationId = "ru.motiv.studio"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+        // Native AI/OCR runtimes ship four ABIs each. 2.0 targets modern 64-bit phones to keep the
+        // update download reasonable; an x86_64 emulator build can enable its ABI locally.
+        ndk { abiFilters.add("arm64-v8a") }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Minified release, debug-key signed for the prototype update channel. Do not publish to
+            // Google Play with this key; replace with a protected release keystore before production.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -55,10 +62,17 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.material:material-icons-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // On-device face mesh for portrait retouch. The model is bundled and works offline.
     implementation("com.google.mlkit:face-detection:16.1.7")
+    // MOTIV 2.0 on-device AI: background cutout and text recognition. No photos leave the phone.
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
+    // ML Kit Text Recognition has no Russian model. Tesseract 4 (tessdata_fast, Apache-2.0) handles
+    // Cyrillic and Latin fully on-device with two small bundled language models.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
