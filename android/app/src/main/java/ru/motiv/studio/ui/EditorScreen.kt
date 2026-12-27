@@ -310,7 +310,7 @@ fun EditorScreen(state: EditorUiState, vm: EditorViewModel, pal: MotivPalette) {
                 }
                 // ------------------------------ Bottom sheet ------------------------------
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(pal.surface).border(1.dp, pal.line, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) {
-                    Column(Modifier.fillMaxWidth().heightIn(max = 256.dp).verticalScroll(rememberScrollState()).padding(horizontal = 15.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(horizontal = 15.dp)) {
                         Spacer(Modifier.height(9.dp))
                         EditorControls(state, vm, pal, hintConsumed, { showCrop -> cropEditing = showCrop }, pickNewPhoto) { hintConsumed = true }
                         Spacer(Modifier.height(5.dp))
@@ -450,22 +450,58 @@ private fun FiltersControls(state: EditorUiState, vm: EditorViewModel, pal: Moti
 
 @Composable
 private fun RetouchControls(state: EditorUiState, vm: EditorViewModel, pal: MotivPalette, hintConsumed: Boolean, onCrop: (Boolean) -> Unit, onHintShown: () -> Unit) {
-    // ONE rail instead of "category chips + tool chips". Tools are ordered by category and the
-    // first tile of each category carries a tiny caption, so the user has a single place to choose.
-    val allTools = RetouchTool.entries
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(bottom = 4.dp)) {
-        itemsIndexed(allTools) { index, tool ->
-            val selected = state.retouchTool == tool
-            val firstOfGroup = index == 0 || allTools[index - 1].group != tool.group
-            Column(Modifier.width(74.dp).clip(RoundedCornerShape(14.dp)).background(if (selected) pal.blueWash else Color.Transparent).clickable { vm.selectRetouchTool(tool) }.padding(vertical = 2.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (firstOfGroup) tool.group.label else "", color = pal.muted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, letterSpacing = 0.4.sp, modifier = Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) pal.blueWash else pal.bg).border(1.dp, if (selected) pal.blue.copy(alpha = 0.7f) else pal.line, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-                    Icon(retouchToolIcon(tool), null, tint = if (selected) pal.blue else pal.textSoft, modifier = Modifier.size(19.dp))
+    var pickerOpen by remember { mutableStateOf(false) }
+    val currentTool = state.retouchTool
+    // One clear entry point. The tool chooser is a separate dialog with category headers
+    // (Кожа / Форма / Взгляд / Губы / Макияж / Волосы / Пластика) and large readable tiles.
+    Row(Modifier.fillMaxWidth().padding(top = 3.dp).clip(RoundedCornerShape(16.dp)).background(pal.bg).border(1.dp, pal.line, RoundedCornerShape(16.dp)).clickable { pickerOpen = true }.padding(horizontal = 11.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(pal.blueWash), contentAlignment = Alignment.Center) { Icon(retouchToolIcon(currentTool), null, tint = pal.blue, modifier = Modifier.size(19.dp)) }
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(currentTool.group.label.uppercase(), color = pal.muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, lineHeight = 12.sp)
+            Text(shortRetouchLabel(currentTool), color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp)
+        }
+        Text("Выбрать инструмент", color = pal.blue, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(2.dp))
+        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = pal.blue, modifier = Modifier.size(18.dp))
+    }
+    if (pickerOpen) {
+        Dialog(onDismissRequest = { pickerOpen = false }) {
+            MotivCard(palette = pal, color = pal.surface, border = pal.line, radius = 26, padding = PaddingValues(16.dp), modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(pal.blueWash), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.FaceRetouchingNatural, null, tint = pal.blue, modifier = Modifier.size(21.dp)) }
+                    Spacer(Modifier.width(9.dp)); Column(Modifier.weight(1f)) { Text("Инструменты ретуши", color = pal.text, style = MaterialTheme.typography.titleLarge); Text("Выберите категорию и инструмент", color = pal.muted, fontSize = 11.5.sp) }
+                    IconCircle(Icons.Rounded.Close, "Закрыть", { pickerOpen = false }, palette = pal, container = pal.bg, tint = pal.text, border = true, size = 36.dp)
                 }
-                Text(shortRetouchLabel(tool), color = if (selected) pal.blue else pal.textSoft, fontSize = 9.5.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp).height(13.dp))
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    for (group in RetouchGroup.entries) {
+                        val groupTools = toolsFor(group)
+                        Row(Modifier.fillMaxWidth().padding(top = 13.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(retouchGroupIcon(group), null, tint = pal.blue, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                            Text(group.label, color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(8.dp)); Box(Modifier.weight(1f).height(1.dp).background(pal.line))
+                        }
+                        for (row in groupTools.chunked(3)) {
+                            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { tool ->
+                                    val selected = tool == currentTool
+                                    Column(Modifier.weight(1f).height(74.dp).clip(RoundedCornerShape(15.dp)).background(if (selected) pal.blueWash else pal.bg).border(1.5.dp, if (selected) pal.blue else pal.line, RoundedCornerShape(15.dp)).clickable { vm.selectRetouchTool(tool); pickerOpen = false }.padding(horizontal = 4.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Icon(retouchToolIcon(tool), null, tint = if (selected) pal.blue else pal.textSoft, modifier = Modifier.size(23.dp))
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(shortRetouchLabel(tool), color = if (selected) pal.blue else pal.text, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                    }
+                                }
+                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
             }
         }
     }
+    Spacer(Modifier.height(2.dp))
     val tool = state.retouchTool
     when {
         tool == RetouchTool.AUTO -> {
@@ -614,9 +650,9 @@ private fun StickersControls(state: EditorUiState, vm: EditorViewModel, pal: Mot
             val firstOfPack = index == 0 || kinds[index - 1].pack != kind.pack
             val isSelected = selected?.sticker == kind
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(62.dp)) {
-                Text(if (firstOfPack) kind.pack.label else "", color = pal.muted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, letterSpacing = 0.4.sp, modifier = Modifier.height(12.dp))
+                Text(if (firstOfPack) kind.pack.label else "", color = pal.muted, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, letterSpacing = 0.4.sp, modifier = Modifier.height(13.dp))
                 Box(Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)).background(if (isSelected) pal.blueWash else pal.bg).border(1.dp, if (isSelected) pal.blue else pal.line, RoundedCornerShape(16.dp)).clickable { vm.addSticker(kind) }, contentAlignment = Alignment.Center) { Image(bmp.asImageBitmap(), kind.label, modifier = Modifier.size(45.dp)) }
-                Text(kind.label, color = pal.muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp).height(12.dp))
+                Text(kind.label, color = pal.muted, fontSize = 9.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
             }
         }
     }
