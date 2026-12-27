@@ -42,12 +42,12 @@ class ModelSanityTest {
 
     @Test
     fun everyTonePaletteIsNonEmptyAndToolsCoverAllGroups() {
-        for (tool in RetouchTool.entries) {
-            if (tool.group == ru.motiv.studio.model.RetouchGroup.SKIN && tool != RetouchTool.AUTO) continue
-            if (tool.group == ru.motiv.studio.model.RetouchGroup.SHAPE) continue
-            if (tool == RetouchTool.TEETH || tool == RetouchTool.EYELINER || tool == RetouchTool.MASCARA || tool == RetouchTool.LIQUIFY) continue
-            assertTrue("No palette for $tool", tonesFor(tool).isNotEmpty())
-        }
+        val paletteTools = listOf(
+            RetouchTool.TAN, RetouchTool.BLUSH, RetouchTool.EYE_COLOR, RetouchTool.LIP_COLOR,
+            RetouchTool.EYESHADOW, RetouchTool.BROW_PENCIL, RetouchTool.HAIR_COLOR
+        )
+        for (tool in paletteTools) assertTrue("No palette for $tool", tonesFor(tool).isNotEmpty())
+        for (tool in RetouchTool.entries.filter { it !in paletteTools }) assertTrue("Unexpected palette for $tool", tonesFor(tool).isEmpty())
         for (group in ru.motiv.studio.model.RetouchGroup.entries) assertTrue(toolsFor(group).isNotEmpty())
     }
 
